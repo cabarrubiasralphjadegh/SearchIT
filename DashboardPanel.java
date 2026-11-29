@@ -91,10 +91,17 @@ public class DashboardPanel extends JPanel {
         // ---------- welcome banner ----------
         GlowCard banner = card(GLOWS[0]);
         banner.setLayout(new GridLayout(0, 1, 0, 4));
-        JLabel hello = new JLabel("<html>Welcome back, <font color='" + hex(Theme.accent(GLOWS[0])) + "'>"
-                + esc(username) + "</font></html>");
-        hello.setFont(Fx.heading(Font.BOLD, 24f));
-        hello.setForeground(Theme.text());
+        // two plain labels, not HTML: HTML labels can draw a dark box behind the text
+        JLabel hello1 = new JLabel("Welcome back, ");
+        hello1.setFont(Fx.heading(Font.BOLD, 24f));
+        hello1.setForeground(Theme.text());
+        JLabel hello2 = new JLabel(username);
+        hello2.setFont(Fx.heading(Font.BOLD, 24f));
+        hello2.setForeground(Theme.accent(GLOWS[0]));
+        JPanel hello = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        hello.setOpaque(false);
+        hello.add(hello1);
+        hello.add(hello2);
         sub.setFont(Fx.body(Font.PLAIN, 14f));
         sub.setForeground(Theme.muted());
         LocalDate today = LocalDate.now();
@@ -237,11 +244,11 @@ public class DashboardPanel extends JPanel {
         statTarget[0] = read;
         statTarget[1] = started;
         statTarget[2] = streak;
-        statSub[0].setText("of " + total + " articles"
+        statSub[0].setText("of " + total
                 + (total == 0 ? "" : "  ·  " + Math.round(100.0 * read / total) + "%"));
-        statSub[1].setText("of " + categories.length + " categories");
-        statSub[2].setText(streak == 0 ? "read today to start"
-                : (streak == 1 ? "day in a row" : "days in a row"));
+        statSub[1].setText("of " + categories.length);
+        statSub[2].setText(streak == 0 ? "read today"
+                : (streak == 1 ? "day" : "days"));
         for (int i = 0; i < 3; i++) {
             statBig[i].setText(String.valueOf(statTarget[i]));
         }
@@ -361,29 +368,30 @@ public class DashboardPanel extends JPanel {
 
     private static JLabel kicker(String text, Color color) {
         JLabel l = new JLabel(text);
-        l.setFont(Fx.heading(Font.BOLD, 12f));
-        l.setForeground(Theme.dark() ? Theme.mix(color, Color.WHITE, 0.4) : Theme.accent(color));
+        l.setFont(Fx.body(Font.BOLD, 13f).deriveFont(java.util.Map.of(
+                java.awt.font.TextAttribute.TRACKING, 0.16)));
+        l.setForeground(Theme.dark() ? Theme.mix(color, Color.WHITE, 0.72) : Theme.accent(color));
         return l;
     }
 
     private JComponent stat(int index, String title, Color glow) {
         GlowCard c = card(glow);
-        c.setLayout(new BorderLayout(8, 0));
+        c.setLayout(new BorderLayout(0, 4));
         JPanel text = new JPanel(new GridLayout(0, 1, 0, 2));
         text.setOpaque(false);
         sparks[index] = new Spark(glow);
         JPanel sparkBox = new JPanel(new BorderLayout());
         sparkBox.setOpaque(false);
         sparkBox.add(sparks[index], BorderLayout.SOUTH);
+        c.add(kicker(title, Theme.kicker()), BorderLayout.NORTH);
         c.add(text, BorderLayout.CENTER);
         c.add(sparkBox, BorderLayout.EAST);
         statBig[index] = new JLabel("0");
         statBig[index].setFont(Fx.heading(Font.BOLD, 30f));
-        statBig[index].setForeground(Theme.accent(glow));
+        statBig[index].setForeground(Theme.dark() ? Theme.mix(glow, Color.WHITE, 0.3) : Theme.accent(glow));
         statSub[index] = new JLabel(" ");
         statSub[index].setFont(Fx.body(Font.PLAIN, 13f));
         statSub[index].setForeground(Theme.muted());
-        text.add(kicker(title, Theme.kicker()));
         text.add(statBig[index]);
         text.add(statSub[index]);
         return c;
@@ -393,12 +401,13 @@ public class DashboardPanel extends JPanel {
         GlowCard c = card(VIOLET);
         c.setLayout(new GridLayout(0, 1, 0, 2));
         c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        contTitle.setFont(Fx.heading(Font.BOLD, 14f));
+        contTitle.setFont(Fx.body(Font.BOLD, 19f));
         contTitle.setForeground(Theme.text());
         contSub.setFont(Fx.body(Font.PLAIN, 13f));
         contSub.setForeground(Theme.muted());
         JLabel open = new JLabel("OPEN  ›");
-        open.setFont(Fx.heading(Font.BOLD, 12f));
+        open.setFont(Fx.body(Font.BOLD, 14f).deriveFont(java.util.Map.of(
+                java.awt.font.TextAttribute.TRACKING, 0.16)));
         open.setForeground(Theme.info());
         c.add(kicker("CONTINUE LEARNING", Theme.kicker()));
         c.add(contTitle);
@@ -764,7 +773,7 @@ public class DashboardPanel extends JPanel {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(112, 44);
+            return new Dimension(96, 44);
         }
 
         @Override
@@ -948,50 +957,17 @@ public class DashboardPanel extends JPanel {
             int h = getHeight() - 12;
             int arc = 28;
 
-            // soft shadow under the glass
-            for (int i = 6; i >= 1; i--) {
-                g2.setColor(Theme.dark() ? new Color(0, 0, 0, 14) : new Color(70, 50, 140, 9));
-                g2.fillRoundRect(x - i + 1, y + 6 - i / 2, w + 2 * i - 2, h + 2 * i - 2,
-                        arc + i, arc + i);
-            }
-            // coloured glow, stronger when hovered
+            // soft shadow, coloured glow, the frosted glass, then the bright edge
+            Glass.shadow(g2, x, y, w, h, arc);
             int a = (int) (14 + 30 * lift);
-            for (int i = 4; i >= 1; i--) {
-                g2.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), a));
+            for (int i = 4; i >= 2; i -= 2) {
+                g2.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), a * 3 / 2));
                 g2.setStroke(new BasicStroke(i * 2));
                 g2.drawRoundRect(x, y, w, h, arc, arc);
             }
-
-            // the glass itself: the scene behind, blurred, then a light tint on top
-            Shape cardShape = new java.awt.geom.RoundRectangle2D.Double(x, y, w, h, arc, arc);
-            Backdrop bd = (Backdrop) SwingUtilities.getAncestorOfClass(Backdrop.class, this);
-            java.awt.image.BufferedImage frost = bd == null ? null : bd.frost();
-            if (frost != null) {
-                Point p = SwingUtilities.convertPoint(this, 0, 0, bd);
-                Graphics2D fg = (Graphics2D) g2.create();
-                fg.clip(cardShape);
-                fg.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                        RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                fg.drawImage(frost, -p.x, -p.y, bd.getWidth(), bd.getHeight(), null);
-                fg.dispose();
-            }
-            boolean dark = Theme.dark();
-            int top = dark ? 46 + (int) (16 * lift) : 150 + (int) (30 * lift);
-            int bot = dark ? 14 : 96;
-            g2.setPaint(new GradientPaint(x, y, new Color(255, 255, 255, top),
-                    x + w, y + h, new Color(255, 255, 255, bot)));
-            g2.fill(cardShape);
-            // a hint of the accent colour in the lower corner
-            g2.setPaint(new GradientPaint(x, y + h, new Color(glow.getRed(), glow.getGreen(),
-                    glow.getBlue(), dark ? 30 : 26), x + w / 2f, y + h / 2f,
-                    new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 0)));
-            g2.fill(cardShape);
-
-            // bright edge on top, faint edge at the bottom
-            g2.setStroke(new BasicStroke(1.3f));
-            g2.setPaint(new GradientPaint(0, y, new Color(255, 255, 255, (Theme.dark() ? 130 : 230) + (int) (25 * lift)),
-                    0, y + h, new Color(255, 255, 255, Theme.dark() ? 36 : 90)));
-            g2.drawRoundRect(x, y, w, h, arc, arc);
+            Shape cardShape = Glass.shape(x, y, w, h, arc);
+            Glass.fill(this, g2, cardShape, lift, glow);
+            Glass.edge(g2, cardShape, lift);
 
             g2.dispose();
             super.paintComponent(g);

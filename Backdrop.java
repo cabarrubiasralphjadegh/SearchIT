@@ -17,8 +17,8 @@ import javax.swing.JPanel;
  */
 public class Backdrop extends JPanel {
 
-    // Time between animation frames in milliseconds. Raise to 100 if it feels laggy.
-    private static final int FRAME_MS = 50;
+    // Time between glow/twinkle frames in milliseconds. Raise it if the app feels laggy.
+    private static final int FRAME_MS = 100;
 
     private final javax.swing.Timer timer;
     private final long t0 = System.currentTimeMillis();

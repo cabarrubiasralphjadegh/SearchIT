@@ -38,6 +38,8 @@ public class SearchITWindow {
     };
 
     public static void main(String[] args) {
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {
                 AccountStore store = new AccountStore();
@@ -72,10 +74,6 @@ public class SearchITWindow {
         Backdrop backdrop = new Backdrop(new BorderLayout());
         frame.setContentPane(backdrop);
 
-        CardLayout centerCards = new CardLayout();
-        JPanel centerPanel = new JPanel(centerCards);
-        centerPanel.setOpaque(false);
-
         // ---------- search bar ----------
         HintField searchField = new HintField("Search topics: Java, DNS, blockchain...");
         NeonButton searchButton = new NeonButton("SEARCH", true);
@@ -96,6 +94,8 @@ public class SearchITWindow {
                 searchField.repaint();
             }
         });
+
+        AppShell shell = new AppShell(currentUser, pill, null);
 
         // ---------- article list and reader ----------
         DefaultListModel<Article> model = new DefaultListModel<>();
@@ -140,7 +140,7 @@ public class SearchITWindow {
         viewer.setText(page("<p>Type a topic and press Search.</p>"));
 
         Runnable doSearch = () -> {
-            centerCards.show(centerPanel, "search");
+            shell.show("search");
             model.clear();
             for (Article a : manager.searchArticles(searchField.getText())) {
                 model.addElement(a);
@@ -167,7 +167,7 @@ public class SearchITWindow {
         });
 
         Consumer<Article> openArticle = a -> {
-            centerCards.show(centerPanel, "search");
+            shell.show("search");
             model.clear();
             model.addElement(a);
             resultList.setSelectedIndex(0);
@@ -349,100 +349,24 @@ public class SearchITWindow {
             }
         });
 
-        centerPanel.add(dashboard, "home");
-        centerPanel.add(searchView, "search");
-        centerCards.show(centerPanel, "home");
-
-        // ---------- header ----------
-        JLabel logo = new JLabel("SEARCH IT");
-        logo.setFont(Fx.heading(Font.BOLD, 22f));
-        logo.setForeground(ACCENT);
-        JLabel tag = new JLabel("IT LEARNING PLATFORM");
-        tag.setFont(Fx.body(Font.BOLD, 11f));
-        tag.setForeground(MUTED);
-        JPanel brand = new JPanel(new GridLayout(2, 1));
-        brand.setOpaque(false);
-        brand.add(logo);
-        brand.add(tag);
-
-        JLabel userLabel = new JLabel("Welcome, " + currentUser);
-        userLabel.setFont(Fx.body(Font.BOLD, 14f));
-        userLabel.setForeground(ACCENT);
-        NeonButton homeButton = new NeonButton("HOME", false);
-        homeButton.addActionListener(ev -> centerCards.show(centerPanel, "home"));
-        NeonButton logoutButton = new NeonButton("LOGOUT", false);
-        logoutButton.addActionListener(ev -> {
+        shell.addScreen("home", "Overview", "home", dashboard, true, null);
+        shell.addScreen("search", "Browse", "browse", searchView, true, () -> {
+            if (model.isEmpty()) {
+                for (Article a : manager.getAllArticles()) {
+                    model.addElement(a);
+                }
+                viewer.setText(page("<p>" + model.size()
+                        + " articles. Select one from the list.</p>"));
+            }
+        });
+        shell.addAction("Log out", "logout", () -> {
             frame.dispose();
             main(new String[0]);
         });
 
-        JPanel actions = new JPanel(new GridBagLayout());
-        actions.setOpaque(false);
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(0, 10, 0, 0);
-        gc.gridx = 0;
-        actions.add(userLabel, gc);
-        gc.gridx = 1;
-        actions.add(homeButton, gc);
-        gc.gridx = 2;
-        actions.add(logoutButton, gc);
-
-        HeaderPanel header = new HeaderPanel();
-        header.setLayout(new BorderLayout(20, 0));
-        header.setBorder(new EmptyBorder(12, 24, 14, 24));
-        header.add(brand, BorderLayout.WEST);
-        header.add(centered(pill), BorderLayout.CENTER);
-        header.add(actions, BorderLayout.EAST);
-
-        // ---------- sidebar ----------
-        JLabel navTitle = new JLabel("EXPLORE TOPICS");
-        navTitle.setFont(Fx.heading(Font.BOLD, 12f));
-        navTitle.setForeground(ACCENT);
-
-        JPanel navList = new JPanel(new GridLayout(0, 1, 0, 10));
-        navList.setOpaque(false);
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            String category = CATEGORIES[i];
-            int count = 0;
-            for (Article a : manager.getAllArticles()) {
-                if (a.getCategory().equalsIgnoreCase(category)) {
-                    count++;
-                }
-            }
-            NavButton b = new NavButton(category,
-                    count + (count == 1 ? " article" : " articles"),
-                    GLOWS[i % GLOWS.length]);
-            b.addActionListener(e -> {
-                searchField.setText(category);
-                searchButton.doClick();
-            });
-            navList.add(b);
-        }
-        NavButton surprise = new NavButton("Surprise me", "Open a random article", VIOLET);
-        surprise.addActionListener(e -> {
-            java.util.List<Article> all = manager.getAllArticles();
-            if (!all.isEmpty()) {
-                openArticle.accept(all.get(new Random().nextInt(all.size())));
-            }
-        });
-        navList.add(surprise);
-
-        SidePanel sidebar = new SidePanel();
-        sidebar.setLayout(new BorderLayout(0, 14));
-        sidebar.setPreferredSize(new Dimension(250, 0));
-        sidebar.setBorder(new EmptyBorder(20, 16, 20, 16));
-        sidebar.add(navTitle, BorderLayout.NORTH);
-        sidebar.add(navList, BorderLayout.CENTER);
-
         // ---------- assemble ----------
-        JPanel body = new JPanel(new BorderLayout());
-        body.setOpaque(false);
-        body.add(sidebar, BorderLayout.WEST);
-        body.add(centerPanel, BorderLayout.CENTER);
-
-        backdrop.add(header, BorderLayout.NORTH);
-        backdrop.add(body, BorderLayout.CENTER);
-        backdrop.setActiveWhen(dashboard::isShowing);
+        backdrop.add(shell, BorderLayout.CENTER);
+        backdrop.setActiveWhen(frame::isShowing);
 
         frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
         frame.setVisible(true);
@@ -519,11 +443,9 @@ public class SearchITWindow {
                     g2.drawRoundRect(2, 2, w, h, h, h);
                 }
             }
-            g2.setColor(new Color(11, 19, 38, 225));
-            g2.fillRoundRect(2, 2, w, h, h, h);
-            g2.setColor(new Color(56, 189, 248, focused ? 255 : 120));
-            g2.setStroke(new BasicStroke(1.5f));
-            g2.drawRoundRect(2, 2, w, h, h, h);
+            Shape body = Glass.shape(2, 2, w, h, h);
+            Glass.fill(this, g2, body, focused ? 1 : 0, null);
+            Glass.edge(g2, body, focused ? 1 : 0);
             g2.dispose();
             super.paintComponent(g);
         }
