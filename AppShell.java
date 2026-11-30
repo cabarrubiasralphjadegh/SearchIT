@@ -47,26 +47,22 @@ public class AppShell extends JPanel {
         setOpaque(false);
         setLayout(new BorderLayout());
 
-        JLabel logo = new JLabel("SEARCH IT");
-        logo.setFont(Fx.heading(Font.BOLD, 20f));
-        logo.setForeground(Theme.dark() ? new Color(0x9fe0ff) : new Color(0x4338ca));
+        JComponent logo = new Logo();
 
-        JPanel center = new JPanel(new GridBagLayout());
+        JPanel center = new JPanel(new FlowLayout(FlowLayout.LEFT, 22, 0));
         center.setOpaque(false);
-        center.add(pillNav);
+        searchBar.setPreferredSize(new Dimension(380, 44));
+        center.add(searchBar);
 
         JPanel right = new JPanel(new GridBagLayout());
         right.setOpaque(false);
         GridBagConstraints rc = new GridBagConstraints();
         rc.gridx = 0;
-        rc.insets = new Insets(0, 0, 0, 12);
-        searchBar.setPreferredSize(new Dimension(340, 50));
-        right.add(searchBar, rc);
-        rc.gridx = 1;
+        rc.insets = new Insets(0, 0, 0, 0);
         rc.insets = new Insets(0, 0, 0, 0);
         right.add(new Avatar(username), rc);
         if (topRight != null) {
-            rc.gridx = 2;
+            rc.gridx = 1;
             rc.insets = new Insets(0, 10, 0, 0);
             right.add(topRight, rc);
         }
@@ -74,8 +70,11 @@ public class AppShell extends JPanel {
         JPanel top = new JPanel(new BorderLayout(18, 0));
         top.setOpaque(false);
         top.setBorder(new EmptyBorder(16, 26, 4, 26));
-        top.add(logo, BorderLayout.WEST);
-        top.add(center, BorderLayout.CENTER);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 26, 0));
+        left.setOpaque(false);
+        left.add(logo);
+        left.add(searchBar);
+        top.add(left, BorderLayout.WEST);
         top.add(right, BorderLayout.EAST);
 
         JPanel sideWrap = new JPanel(new GridBagLayout());
@@ -503,6 +502,103 @@ public class AppShell extends JPanel {
     // avatar and icons
     // ------------------------------------------------------------------
 
+    /** The SEARCH IT name: a magnifier mark, SEARCH in plain letters, IT in a glowing tag
+     *  and a blinking terminal cursor. */
+    private static class Logo extends JComponent {
+        private boolean cursor = true;
+        private final javax.swing.Timer blink = new javax.swing.Timer(550, e -> {
+            cursor = !cursor;
+            repaint();
+        });
+
+        Logo() {
+            setOpaque(false);
+            setFont(Fx.heading(Font.BOLD, 22f));
+        }
+
+        @Override
+        public void addNotify() {
+            super.addNotify();
+            blink.start();
+        }
+
+        @Override
+        public void removeNotify() {
+            blink.stop();
+            super.removeNotify();
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(getFont());
+            return new Dimension(44 + fm.stringWidth("SEARCH") + 10 + fm.stringWidth("IT") + 26
+                    + 16, 48);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            Glass.sharp(g2);
+            boolean dark = Theme.dark();
+            Color c1 = dark ? new Color(0x38bdf8) : new Color(0x4f46e5);
+            Color c2 = dark ? new Color(0xa78bfa) : new Color(0x9333ea);
+            int h = getHeight();
+
+            // mark: a magnifier whose handle ends in a circuit node
+            int mx = 4;
+            int my = h / 2 - 15;
+            GradientPaint gp = new GradientPaint(mx, my, c1, mx + 30, my + 30, c2);
+            if (dark) {
+                g2.setColor(new Color(c1.getRed(), c1.getGreen(), c1.getBlue(), 26));
+                g2.fill(new java.awt.geom.Ellipse2D.Double(mx - 3, my - 3, 30, 30));
+            }
+            g2.setPaint(gp);
+            g2.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new java.awt.geom.Ellipse2D.Double(mx, my, 20, 20));
+            g2.draw(new java.awt.geom.Line2D.Double(mx + 17, my + 17, mx + 27, my + 27));
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new java.awt.geom.Line2D.Double(mx + 27, my + 27, mx + 33, my + 27));
+            g2.fill(new java.awt.geom.Ellipse2D.Double(mx + 32, my + 24.5, 5, 5));
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new java.awt.geom.Line2D.Double(mx + 6, my + 10, mx + 14, my + 10));
+            g2.draw(new java.awt.geom.Line2D.Double(mx + 10, my + 6, mx + 10, my + 14));
+
+            // SEARCH
+            g2.setFont(getFont());
+            FontMetrics fm = g2.getFontMetrics();
+            int x = mx + 46;
+            int base = (h + fm.getAscent() - fm.getDescent()) / 2;
+            g2.setColor(Theme.text());
+            g2.drawString("SEARCH", x, base);
+            x += fm.stringWidth("SEARCH") + 10;
+
+            // IT tag
+            int tw = fm.stringWidth("IT") + 18;
+            int th = fm.getHeight() - 4;
+            int ty = (h - th) / 2;
+            java.awt.geom.RoundRectangle2D tag =
+                    new java.awt.geom.RoundRectangle2D.Double(x, ty, tw, th, 10, 10);
+            if (dark) {
+                for (int i = 4; i >= 1; i--) {
+                    g2.setColor(new Color(c1.getRed(), c1.getGreen(), c1.getBlue(), 14));
+                    g2.setStroke(new BasicStroke(i * 3f));
+                    g2.draw(tag);
+                }
+            }
+            g2.setPaint(new GradientPaint(x, ty, c1, x + tw, ty + th, c2));
+            g2.fill(tag);
+            g2.setColor(dark ? new Color(0x070a14) : Color.WHITE);
+            g2.drawString("IT", x + 9, base);
+
+            // blinking cursor
+            if (cursor) {
+                g2.setPaint(new GradientPaint(0, 0, c1, 0, h, c2));
+                g2.fillRect(x + tw + 7, base - 2, 11, 3);
+            }
+            g2.dispose();
+        }
+    }
+
     private static class Avatar extends JComponent {
         private final String initial;
 
@@ -595,6 +691,35 @@ public class AppShell extends JPanel {
                 p.moveTo(-7, 5);
                 p.quadTo(-7, 1, -3, 1);
                 p.lineTo(8, 1);
+                g.draw(p);
+                break;
+            case "gear":
+                g.draw(new Ellipse2D.Double(-3.5, -3.5, 7, 7));
+                for (int i = 0; i < 8; i++) {
+                    double an = i * Math.PI / 4;
+                    g.draw(new java.awt.geom.Line2D.Double(6 * Math.cos(an), 6 * Math.sin(an),
+                            9 * Math.cos(an), 9 * Math.sin(an)));
+                }
+                g.draw(new Ellipse2D.Double(-6, -6, 12, 12));
+                break;
+            case "quiz":
+                g.draw(new Ellipse2D.Double(-8, -8, 16, 16));
+                p.moveTo(-3, -3);
+                p.quadTo(-3, -6, 0, -6);
+                p.quadTo(3, -6, 3, -3);
+                p.quadTo(3, -1, 0, 0);
+                p.lineTo(0, 2);
+                g.draw(p);
+                g.fill(new Ellipse2D.Double(-0.9, 4, 1.8, 1.8));
+                break;
+            case "plan":
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(-8, -7, 16, 15, 4, 4));
+                g.draw(new java.awt.geom.Line2D.Double(-8, -2, 8, -2));
+                g.draw(new java.awt.geom.Line2D.Double(-4, -9, -4, -5));
+                g.draw(new java.awt.geom.Line2D.Double(4, -9, 4, -5));
+                p.moveTo(-4, 3);
+                p.lineTo(-1, 6);
+                p.lineTo(4, 1);
                 g.draw(p);
                 break;
             case "logout":

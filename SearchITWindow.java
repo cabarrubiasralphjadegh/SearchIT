@@ -359,6 +359,19 @@ public class SearchITWindow {
                         + " articles. Select one from the list.</p>"));
             }
         });
+        ProgressPanel progressPanel = new ProgressPanel(dashboard.progress(), manager, CATEGORIES);
+        shell.addScreen("progress", "Progress", "chart", progressPanel, false,
+            progressPanel::refresh);
+                shell.addScreen("saved", "Saved", "star",
+                ToolScreens.saved(manager, dashboard.progress(), openArticle), false, null);
+        shell.addScreen("plan", "Study plan", "plan",
+                ToolScreens.studyPlan(manager, dashboard.progress(), openArticle), false, null);
+        shell.addScreen("quiz", "Quiz", "quiz", ToolScreens.quiz(manager, CATEGORIES),
+                false, null);
+        shell.addScreen("settings", "Settings", "gear", ToolScreens.settings(() -> {
+            frame.dispose();
+            createWindow(manager);
+        }, backdrop::setMotion, true), false, null);
         shell.addAction("Log out", "logout", () -> {
             frame.dispose();
             main(new String[0]);

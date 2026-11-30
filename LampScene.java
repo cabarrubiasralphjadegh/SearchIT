@@ -197,6 +197,9 @@ public class LampScene extends JPanel {
                 (int) (a.getBlue() + (b.getBlue() - a.getBlue()) * t));
     }
 
+    private final TechScene tech = new TechScene();
+    private final long t0 = System.currentTimeMillis();
+
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
@@ -212,30 +215,12 @@ public class LampScene extends JPanel {
         double floor = 800 * u;
 
         // room
-        g2.setPaint(new GradientPaint(0, 0, new Color(0x060914), 0, h, new Color(0x0b1020)));
-        g2.fillRect(0, 0, w, h);
+        tech.paint(g2, w, h, (System.currentTimeMillis() - t0) / 1000.0, true, 0.5 + 0.5 * glow);
         if (glow > 0.01) {
             g2.setPaint(new RadialGradientPaint(new Point2D.Double(cx, 300 * u), (float) (720 * u),
                     new float[]{0f, 1f},
                     new Color[]{alpha(theme, (int) (85 * glow)), alpha(theme, 0)}));
             g2.fillRect(0, 0, w, h);
-        }
-
-        // floating light circles
-        double k = 0.18 + 0.82 * glow;
-        for (double[] d : dots) {
-            double x = d[0] * w + Math.sin(tick * 0.6 + d[4]) * 14;
-            double y = d[1] * h;
-            double r = d[2] * u;
-            Ellipse2D e = new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r);
-            if (d[5] == 1) {
-                g2.setColor(alpha(theme, (int) (70 * k)));
-                g2.setStroke(new BasicStroke(1.4f));
-                g2.draw(e);
-            } else {
-                g2.setColor(alpha(theme, (int) (34 * k)));
-                g2.fill(e);
-            }
         }
 
         // light cone and floor pool

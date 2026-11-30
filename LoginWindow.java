@@ -451,17 +451,23 @@ public class LoginWindow extends JFrame {
             int w = getWidth() - 2;
             int h = getHeight() - 2;
             Color a = accentNow;
-            for (int i = 8; i >= 1; i--) {
-                g2.setColor(new Color(a.getRed(), a.getGreen(), a.getBlue(), 14));
+            java.awt.geom.RoundRectangle2D shape =
+                    new java.awt.geom.RoundRectangle2D.Double(1, 1, w, h, 34, 34);
+            for (int i = 6; i >= 1; i--) {
+                g2.setColor(new Color(a.getRed(), a.getGreen(), a.getBlue(), 12));
                 g2.setStroke(new BasicStroke(i * 3));
-                g2.drawRoundRect(1, 1, w, h, 30, 30);
+                g2.draw(shape);
             }
-            g2.setColor(new Color(8, 14, 32, 215));
-            g2.fillRoundRect(1, 1, w, h, 30, 30);
-            g2.setPaint(new GradientPaint(0, 0, a, getWidth(), getHeight(),
-                    new Color(a.getRed(), a.getGreen(), a.getBlue(), 70)));
-            g2.setStroke(new BasicStroke(1.8f));
-            g2.drawRoundRect(1, 1, w, h, 30, 30);
+            g2.setPaint(new GradientPaint(0, 0, new Color(24, 34, 78, 205),
+                    0, getHeight(), new Color(10, 14, 40, 225)));
+            g2.fill(shape);
+            g2.setPaint(new GradientPaint(0, 0, new Color(255, 255, 255, 40),
+                    0, getHeight() * 0.35f, new Color(255, 255, 255, 0)));
+            g2.fill(shape);
+            g2.setPaint(new GradientPaint(0, 0, new Color(255, 255, 255, 120), getWidth(),
+                    getHeight(), new Color(a.getRed(), a.getGreen(), a.getBlue(), 120)));
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.draw(shape);
             g2.dispose();
             super.paintComponent(g);
         }
