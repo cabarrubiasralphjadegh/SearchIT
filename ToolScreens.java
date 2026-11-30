@@ -45,7 +45,8 @@ public final class ToolScreens {
 
     /** A small glass pill button. selected paints it in the accent colour. */
     static class PillButton extends JComponent {
-        private final String text;
+        private String text;
+        private boolean answer;
         private boolean selected;
         private boolean hover;
 
@@ -57,7 +58,9 @@ public final class ToolScreens {
             addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mouseClicked(java.awt.event.MouseEvent e) {
-                    action.run();
+                    if (action != null) {
+                        action.run();
+                    }
                 }
 
                 @Override
@@ -79,9 +82,25 @@ public final class ToolScreens {
             repaint();
         }
 
+        /** Answer mode: the button takes its width from the layout and wraps long text. */
+        void setAnswer(boolean on) {
+            answer = on;
+            revalidate();
+            repaint();
+        }
+
+        void setText(String t) {
+            text = t;
+            revalidate();
+            repaint();
+        }
+
         @Override
         public Dimension getPreferredSize() {
             FontMetrics fm = getFontMetrics(getFont());
+            if (answer) {
+                return new Dimension(10, 64);
+            }
             return new Dimension(fm.stringWidth(text) + 40, 38);
         }
 
@@ -103,8 +122,27 @@ public final class ToolScreens {
             g2.setFont(getFont());
             g2.setColor(selected ? Color.WHITE : Theme.text());
             FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(text, (getWidth() - fm.stringWidth(text)) / 2f,
-                    (getHeight() + fm.getAscent() - fm.getDescent()) / 2f);
+            if (answer) {
+                java.util.List<String> lines = new java.util.ArrayList<>();
+                StringBuilder cur = new StringBuilder();
+                for (String word : text.split(" ")) {
+                    if (cur.length() > 0 && fm.stringWidth(cur + " " + word) > getWidth() - 40) {
+                        lines.add(cur.toString());
+                        cur = new StringBuilder();
+                    }
+                    cur.append(cur.length() > 0 ? " " : "").append(word);
+                }
+                lines.add(cur.toString());
+                int lh = fm.getHeight();
+                float y = (getHeight() - lh * lines.size()) / 2f + fm.getAscent();
+                for (String ln : lines) {
+                    g2.drawString(ln, (getWidth() - fm.stringWidth(ln)) / 2f, y);
+                    y += lh;
+                }
+            } else {
+                g2.drawString(text, (getWidth() - fm.stringWidth(text)) / 2f,
+                        (getHeight() + fm.getAscent() - fm.getDescent()) / 2f);
+            }
             g2.dispose();
         }
     }
@@ -267,7 +305,6 @@ public final class ToolScreens {
     // Study plan
     // ------------------------------------------------------------------
 
-    private static int dailyGoal = 3;
 
     /**
      * A daily plan: pick how many articles to read today (1, 2, 3 or 5) and get a list of
@@ -283,7 +320,8 @@ public final class ToolScreens {
         List<PillButton> chips = new ArrayList<>();
         for (int n : new int[]{1, 2, 3, 5}) {
             PillButton b = new PillButton(n + (n == 1 ? " article" : " articles"), () -> {
-                dailyGoal = n;
+                Prefs.goal = n;
+                Prefs.save();
                 rebuild[0].run();
             });
             chips.add(b);
@@ -296,7 +334,7 @@ public final class ToolScreens {
         rebuild[0] = () -> {
             int[] goals = {1, 2, 3, 5};
             for (int i = 0; i < chips.size(); i++) {
-                chips.get(i).setSelected(goals[i] == dailyGoal);
+                chips.get(i).setSelected(goals[i] == Prefs.goal);
             }
             body.removeAll();
             int doneToday = store.readToday();
@@ -304,10 +342,10 @@ public final class ToolScreens {
             top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
             top.add(plain("TODAY'S GOAL", Fx.body(Font.BOLD, 13f), Theme.kicker()),
                     BorderLayout.NORTH);
-            top.add(plain(Math.min(doneToday, dailyGoal) + " of " + dailyGoal
-                    + " articles done" + (doneToday >= dailyGoal ? "  –  goal reached!" : ""),
+            top.add(plain(Math.min(doneToday, Prefs.goal) + " of " + Prefs.goal
+                    + " articles done" + (doneToday >= Prefs.goal ? "  –  goal reached!" : ""),
                     Fx.heading(Font.BOLD, 20f), Theme.text()), BorderLayout.CENTER);
-            double frac = Math.min(1.0, doneToday / (double) dailyGoal);
+            double frac = Math.min(1.0, doneToday / (double) Prefs.goal);
             JComponent bar = new JComponent() {
                 @Override
                 protected void paintComponent(Graphics g) {
@@ -337,7 +375,7 @@ public final class ToolScreens {
             }
             List<Article> plan = new ArrayList<>();
             List<String> used = new ArrayList<>();
-            while (plan.size() < dailyGoal && !pool.isEmpty()) {
+            while (plan.size() < Prefs.goal && !pool.isEmpty()) {
                 Article pick = null;
                 for (Article a : pool) {
                     if (!used.contains(a.getCategory())) {
@@ -422,20 +460,16 @@ public final class ToolScreens {
     // Quiz
     // ------------------------------------------------------------------
 
-    private static final int QUIZ_LENGTH = 5;
-
-    /** Five questions: which category does this topic belong to? */
+    /** Ten random questions: real IT knowledge, with a reason after each answer. */
     public static JPanel quiz(ArticleManager manager, String[] categories) {
         JPanel body = column();
         JPanel p = screen("Quiz",
-                "Check what you know. Which category does each topic belong to?", body, null);
+                "10 random questions from " + QuizBank.size() + " in the bank. Pick the correct answer.", body, null);
         int[] state = new int[3]; // question index, score, answered (0/1)
-        List<Article>[] qs = new List[1];
+        List<QuizBank.Q>[] qs = new List[1];
         Runnable[] render = new Runnable[1];
         Runnable start = () -> {
-            List<Article> all = new ArrayList<>(manager.getAllArticles());
-            Collections.shuffle(all, new Random());
-            qs[0] = new ArrayList<>(all.subList(0, Math.min(QUIZ_LENGTH, all.size())));
+            qs[0] = QuizBank.pick(categories);
             state[0] = 0;
             state[1] = 0;
             state[2] = 0;
@@ -444,9 +478,9 @@ public final class ToolScreens {
         render[0] = () -> {
             body.removeAll();
             Card card = new Card(new BorderLayout(0, 14));
-            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 420));
+            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 470));
             if (qs[0].isEmpty()) {
-                card.add(plain("No articles to quiz on yet.", Fx.body(Font.BOLD, 16f),
+                card.add(plain("No questions available.", Fx.body(Font.BOLD, 16f),
                         Theme.text()), BorderLayout.CENTER);
             } else if (state[0] >= qs[0].size()) {
                 int pct = (int) Math.round(100.0 * state[1] / qs[0].size());
@@ -458,52 +492,33 @@ public final class ToolScreens {
                 mid.add(plain(state[1] + " / " + qs[0].size() + "  (" + pct + "%)",
                         Fx.heading(Font.BOLD, 34f), Theme.accent(new Color(0x38bdf8))));
                 mid.add(Box.createVerticalStrut(8));
-                mid.add(plain(pct >= 80 ? "Excellent! You know your IT categories."
+                mid.add(plain(pct >= 80 ? "Excellent! You know your IT basics."
                         : pct >= 50 ? "Good job. A little more reading will make it perfect."
-                        : "Keep going. Try the Study plan, then retake the quiz.",
+                        : "Keep going. Read the articles, then retake the quiz.",
                         Fx.body(Font.PLAIN, 15f), Theme.text()));
                 card.add(mid, BorderLayout.CENTER);
                 JPanel btn = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
                 btn.setOpaque(false);
-                PillButton again = new PillButton("Try again", () -> {
-                    // a fresh set of questions
-                    List<Article> all = new ArrayList<>(manager.getAllArticles());
-                    Collections.shuffle(all, new Random());
-                    qs[0] = new ArrayList<>(all.subList(0, Math.min(QUIZ_LENGTH, all.size())));
-                    state[0] = 0;
-                    state[1] = 0;
-                    state[2] = 0;
-                    render[0].run();
-                });
+                PillButton again = new PillButton("Try again", start);
                 again.setSelected(true);
                 btn.add(again);
                 card.add(btn, BorderLayout.SOUTH);
             } else {
-                Article q = qs[0].get(state[0]);
-                card.add(plain("QUESTION " + (state[0] + 1) + " OF " + qs[0].size(),
-                        Fx.body(Font.BOLD, 13f), Theme.kicker()), BorderLayout.NORTH);
+                QuizBank.Q q = qs[0].get(state[0]);
+                card.add(plain("QUESTION " + (state[0] + 1) + " OF " + qs[0].size() + "   |   "
+                        + q.category.toUpperCase(), Fx.body(Font.BOLD, 13f), Theme.kicker()),
+                        BorderLayout.NORTH);
                 JPanel mid = new JPanel();
                 mid.setOpaque(false);
                 mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
-                mid.add(plain(q.getTitle(), Fx.heading(Font.BOLD, 22f), Theme.text()));
-                mid.add(Box.createVerticalStrut(14));
-                List<String> options = new ArrayList<>();
-                options.add(q.getCategory());
-                List<String> others = new ArrayList<>();
-                for (String c : categories) {
-                    if (!c.equals(q.getCategory())) {
-                        others.add(c);
-                    }
-                }
-                Collections.shuffle(others, new Random());
-                for (int i = 0; i < Math.min(3, others.size()); i++) {
-                    options.add(others.get(i));
-                }
-                Collections.shuffle(options, new Random());
+                JLabel question = plain(q.text, Fx.heading(Font.BOLD, 20f), Theme.text());
+                mid.add(question);
+                mid.add(Box.createVerticalStrut(16));
                 JPanel grid = new JPanel(new GridLayout(0, 2, 10, 10));
                 grid.setOpaque(false);
-                List<PillButton> buttons = new ArrayList<>();
                 JLabel feedback = plain(" ", Fx.body(Font.BOLD, 15f), Theme.text());
+                JLabel why = plain(" ", Fx.body(Font.PLAIN, 14f), Theme.muted());
+                List<String> options = QuizBank.shuffled(q);
                 for (String opt : options) {
                     PillButton[] self = new PillButton[1];
                     self[0] = new PillButton(opt, () -> {
@@ -511,27 +526,30 @@ public final class ToolScreens {
                             return;
                         }
                         state[2] = 1;
-                        boolean ok = opt.equals(q.getCategory());
+                        boolean ok = opt.equals(q.answers[0]);
                         if (ok) {
                             state[1]++;
                         }
                         self[0].setSelected(true);
-                        feedback.setText(ok ? "Correct!" : "Not quite. It belongs to "
-                                + q.getCategory() + ".");
+                        feedback.setText(ok ? "Correct!" : "Not quite. The answer is: "
+                                + q.answers[0]);
                         feedback.setForeground(Theme.accent(ok ? new Color(0x2dd4bf)
                                 : new Color(0xf472b6)));
-                        Fx.later(1300, () -> {
+                        why.setText(q.why);
+                        Fx.later(2600, () -> {
                             state[0]++;
                             state[2] = 0;
                             render[0].run();
                         });
                     });
-                    buttons.add(self[0]);
+                    self[0].setAnswer(true);
                     grid.add(self[0]);
                 }
                 mid.add(grid);
-                mid.add(Box.createVerticalStrut(12));
+                mid.add(Box.createVerticalStrut(14));
                 mid.add(feedback);
+                mid.add(Box.createVerticalStrut(4));
+                mid.add(why);
                 card.add(mid, BorderLayout.CENTER);
             }
             body.add(card);
@@ -543,84 +561,138 @@ public final class ToolScreens {
         return p;
     }
 
+    private static String escapeHtml(String t) {
+        return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     // ------------------------------------------------------------------
     // Settings
     // ------------------------------------------------------------------
 
-    /**
-     * Theme and motion settings. onTheme is called after the theme changes so the window can
-     * rebuild itself; onMotion switches the moving background packets on or off.
-     */
-    public static JPanel settings(Runnable onTheme, Consumer<Boolean> onMotion,
-                                  boolean motionNow) {
-        JPanel body = column();
-
-        Card theme = new Card(new BorderLayout(0, 12));
-        theme.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
-        theme.add(plain("THEME", Fx.body(Font.BOLD, 13f), Theme.kicker()), BorderLayout.NORTH);
-        theme.add(plain("Dark glass or soft lavender. The whole app switches.",
-                Fx.body(Font.PLAIN, 14f), Theme.muted()), BorderLayout.CENTER);
-        JPanel tb = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        tb.setOpaque(false);
-        PillButton dark = new PillButton("Dark", () -> {
-            if (!Theme.dark()) {
-                Theme.set(Theme.Mode.DARK);
-                onTheme.run();
-            }
-        });
-        PillButton light = new PillButton("Light", () -> {
-            if (Theme.dark()) {
-                Theme.set(Theme.Mode.LIGHT);
-                onTheme.run();
-            }
-        });
-        dark.setSelected(Theme.dark());
-        light.setSelected(!Theme.dark());
-        tb.add(dark);
-        tb.add(light);
-        theme.add(tb, BorderLayout.SOUTH);
-
-        Card motion = new Card(new BorderLayout(0, 12));
-        motion.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
-        motion.add(plain("MOTION", Fx.body(Font.BOLD, 13f), Theme.kicker()), BorderLayout.NORTH);
-        motion.add(plain("The glowing data packets that travel along the circuit lines.",
-                Fx.body(Font.PLAIN, 14f), Theme.muted()), BorderLayout.CENTER);
-        JPanel mb = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        mb.setOpaque(false);
-        PillButton on = new PillButton("Animated", null);
-        PillButton off = new PillButton("Reduce motion", null);
-        on.setSelected(motionNow);
-        off.setSelected(!motionNow);
-        for (PillButton b : new PillButton[]{on, off}) {
-            for (java.awt.event.MouseListener ml : b.getMouseListeners()) {
-                if (ml.getClass().getName().contains("PillButton")) {
-                    b.removeMouseListener(ml);
+    /** A settings card with a title, a short explanation and a row of choices. */
+    private static Card choiceCard(String title, String about, String[] labels, int selected,
+                                   java.util.function.IntConsumer onPick) {
+        Card card = new Card(new BorderLayout(0, 10));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
+        card.add(plain(title, Fx.body(Font.BOLD, 13f), Theme.kicker()), BorderLayout.NORTH);
+        card.add(plain(about, Fx.body(Font.PLAIN, 14f), Theme.muted()), BorderLayout.CENTER);
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row.setOpaque(false);
+        List<PillButton> chips = new ArrayList<>();
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            PillButton b = new PillButton(labels[i], () -> {
+                for (int k = 0; k < chips.size(); k++) {
+                    chips.get(k).setSelected(k == idx);
                 }
+                onPick.accept(idx);
+            });
+            b.setSelected(i == selected);
+            chips.add(b);
+            row.add(b);
+        }
+        card.add(row, BorderLayout.SOUTH);
+        return card;
+    }
+
+    /**
+     * The Settings screen. onRebuild redraws the whole window (needed when the look changes),
+     * onMotion switches the moving background on or off, and store is the user's progress.
+     */
+    public static JPanel settings(Runnable onRebuild, Consumer<Boolean> onMotion,
+                                  ProgressStore store) {
+        JPanel body = column();
+        Runnable gap = () -> body.add(Box.createVerticalStrut(12));
+
+        body.add(choiceCard("THEME", "Dark is the default. Light is a soft, bright look. "
+                + "The whole app switches.", new String[]{"Dark", "Light"},
+                Theme.dark() ? 0 : 1, i -> {
+                    Theme.set(i == 0 ? Theme.Mode.DARK : Theme.Mode.LIGHT);
+                    Prefs.save();
+                    onRebuild.run();
+                }));
+        gap.run();
+        body.add(choiceCard("MOTION", "The small lights that travel along the circuit lines.",
+                new String[]{"Animated", "Reduce motion"}, Prefs.motion ? 0 : 1, i -> {
+                    Prefs.motion = i == 0;
+                    Prefs.save();
+                    onMotion.accept(Prefs.motion);
+                }));
+        gap.run();
+        body.add(choiceCard("GLASS BLUR", "Frosted glass on the cards. Turn it off if the app "
+                + "feels slow.", new String[]{"Blur on", "Blur off"}, Prefs.blur ? 0 : 1, i -> {
+                    Prefs.blur = i == 0;
+                    Glass.blur = Prefs.blur;
+                    Prefs.save();
+                    onRebuild.run();
+                }));
+        gap.run();
+        body.add(choiceCard("READER TEXT SIZE", "The size of the text when you read an article "
+                + "in Browse.", new String[]{"Small", "Medium", "Large"},
+                Prefs.readerSize <= 15 ? 0 : Prefs.readerSize >= 20 ? 2 : 1, i -> {
+                    Prefs.readerSize = i == 0 ? 15 : i == 1 ? 17 : 20;
+                    Prefs.save();
+                    onRebuild.run();
+                }));
+        gap.run();
+        int[] goals = {1, 2, 3, 5};
+        int gi = 2;
+        for (int k = 0; k < goals.length; k++) {
+            if (goals[k] == Prefs.goal) {
+                gi = k;
             }
         }
-        on.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                on.setSelected(true);
-                off.setSelected(false);
-                onMotion.accept(true);
-            }
-        });
-        off.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                on.setSelected(false);
-                off.setSelected(true);
-                onMotion.accept(false);
-            }
-        });
-        mb.add(on);
-        mb.add(off);
-        motion.add(mb, BorderLayout.SOUTH);
+        body.add(choiceCard("DAILY GOAL", "How many new articles you aim to read each day "
+                + "(used by the Study plan).", new String[]{"1", "2", "3", "5"}, gi, i -> {
+                    Prefs.goal = goals[i];
+                    Prefs.save();
+                }));
+        gap.run();
 
-        body.add(theme);
-        body.add(Box.createVerticalStrut(14));
-        body.add(motion);
+        // reset progress: needs two clicks so it cannot happen by accident
+        Card reset = new Card(new BorderLayout(0, 10));
+        reset.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
+        reset.add(plain("RESET PROGRESS", Fx.body(Font.BOLD, 13f), Theme.kicker()),
+                BorderLayout.NORTH);
+        reset.add(plain("Clears your read articles, reading streak and saved articles.",
+                Fx.body(Font.PLAIN, 14f), Theme.muted()), BorderLayout.CENTER);
+        JPanel rr = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        rr.setOpaque(false);
+        PillButton[] rb = new PillButton[1];
+        boolean[] armed = new boolean[1];
+        rb[0] = new PillButton("Reset progress", () -> {
+            if (!armed[0]) {
+                armed[0] = true;
+                rb[0].setText("Click again to confirm");
+                rb[0].setSelected(true);
+                Fx.later(4000, () -> {
+                    armed[0] = false;
+                    rb[0].setText("Reset progress");
+                    rb[0].setSelected(false);
+                });
+            } else {
+                store.reset();
+                onRebuild.run();
+            }
+        });
+        rr.add(rb[0]);
+        reset.add(rr, BorderLayout.SOUTH);
+        body.add(reset);
+        gap.run();
+
+        Card about = new Card(new BorderLayout(0, 8));
+        about.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
+        about.add(plain("ABOUT", Fx.body(Font.BOLD, 13f), Theme.kicker()), BorderLayout.NORTH);
+        JPanel aboutText = new JPanel();
+        aboutText.setOpaque(false);
+        aboutText.setLayout(new BoxLayout(aboutText, BoxLayout.Y_AXIS));
+        aboutText.add(plain("Search IT: A Java-Based IT Learning and Resource Discovery Platform.",
+                Fx.body(Font.PLAIN, 14f), Theme.muted()));
+        aboutText.add(plain("Built with Java Swing for the Programming 1 final project.",
+                Fx.body(Font.PLAIN, 14f), Theme.muted()));
+        about.add(aboutText, BorderLayout.CENTER);
+        body.add(about);
+
         return screen("Settings", "Make Search IT look and move the way you like.", body, null);
     }
 }

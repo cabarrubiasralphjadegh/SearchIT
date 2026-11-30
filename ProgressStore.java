@@ -127,6 +127,14 @@ public class ProgressStore {
         return now;
     }
 
+    /** Forgets everything: read articles, reading days and saved articles. */
+    public void reset() {
+        firstRead.clear();
+        readDays.clear();
+        saved.clear();
+        save();
+    }
+
     public List<String> savedTitles() {
         return new ArrayList<>(saved);
     }
