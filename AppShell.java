@@ -97,6 +97,7 @@ public class AppShell extends JPanel {
     public void addScreen(String key, String label, String icon, JComponent comp,
                           boolean pill, Runnable onOpen) {
         items.add(new Item(key, label, icon, pill, onOpen, null));
+        Scroll.styleAll(comp);
         host.add(comp, key);
         if (items.size() == 1) {
             host.cl.show(host, key);

@@ -40,6 +40,7 @@ public class SearchITWindow {
     public static void main(String[] args) {
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
+        Theme.set(Theme.Mode.DARK);
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {
                 AccountStore store = new AccountStore();
@@ -53,6 +54,7 @@ public class SearchITWindow {
 
     public static void showApp(String username) {
         currentUser = username;
+        Prefs.load();
         ArticleManager manager = new ArticleManager();
         ArticleData.loadArticles(manager);
         ArticleDataProgramming.load(manager);
@@ -101,42 +103,39 @@ public class SearchITWindow {
         DefaultListModel<Article> model = new DefaultListModel<>();
         JList<Article> resultList = new JList<>(model);
         resultList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        resultList.setBackground(CARD);
-        resultList.setForeground(TEXT);
-        resultList.setFont(Fx.body(Font.BOLD, 14f));
-        resultList.setSelectionBackground(BLUE);
-        resultList.setSelectionForeground(Color.WHITE);
-        resultList.setCellRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value,
-                    int index, boolean isSelected, boolean cellHasFocus) {
-                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                setText(((Article) value).getTitle());
-                setBorder(new EmptyBorder(9, 12, 9, 12));
-                return this;
-            }
-        });
+        resultList.setOpaque(false);
+        resultList.setBackground(new Color(0, 0, 0, 0));
+        resultList.setForeground(Theme.text());
+        resultList.setFont(Fx.body(Font.BOLD, 15f));
+        resultList.setFixedCellHeight(42);
+        resultList.setCellRenderer(new ListCell());
 
         String bodyFamily = Fx.body(Font.PLAIN, 14f).getFamily();
         String headFamily = Fx.heading(Font.PLAIN, 14f).getFamily();
 
         HTMLEditorKit kit = new HTMLEditorKit();
-        StyleSheet css = kit.getStyleSheet();
-        css.addRule("body { color: #e2e8f0; background-color: #0b1220; margin: 16px; font-size: 17px; }");
-        css.addRule("body { font-family: " + bodyFamily + "; }");
-        css.addRule("h1 { color: #38bdf8; font-size: 24px; }");
-        css.addRule("h1 { font-family: " + headFamily + "; }");
-        css.addRule("h2 { color: #a78bfa; font-size: 17px; margin-top: 18px; }");
-        css.addRule("h2 { font-family: " + headFamily + "; }");
-        css.addRule("h3 { color: #7dd3fc; font-size: 17px; }");
-        css.addRule("pre { background-color: #020b04; color: #38bdf8; font-family: Monospaced; font-size: 13px; padding: 8px; }");
-        css.addRule("b { color: #ffffff; }");
+        StyleSheet css = new StyleSheet();
+        css.addStyleSheet(kit.getStyleSheet());
+        kit.setStyleSheet(css);
+        boolean dk = Theme.dark();
+        int px = Prefs.readerSize;
+        css.addRule("body { color: " + (dk ? "#e2e8f0" : "#2a2150") + "; margin: 18px; font-size: "
+                + px + "px; font-family: " + bodyFamily + "; }");
+        css.addRule("h1 { color: " + (dk ? "#7dd3fc" : "#4f46e5") + "; font-size: " + (px + 8)
+                + "px; font-family: " + headFamily + "; }");
+        css.addRule("h2 { color: " + (dk ? "#c4b5fd" : "#7c3aed") + "; font-size: " + (px + 1)
+                + "px; margin-top: 18px; font-family: " + headFamily + "; }");
+        css.addRule("h3 { color: " + (dk ? "#7dd3fc" : "#0e7490") + "; font-size: " + (px + 1)
+                + "px; }");
+        css.addRule("pre { background-color: #0b1220; color: #7dd3fc; font-family: Monospaced; "
+                + "font-size: " + (px - 4) + "px; padding: 8px; }");
+        css.addRule("b { color: " + (dk ? "#ffffff" : "#1e1b4b") + "; }");
         css.addRule("li { margin-bottom: 4px; }");
 
         JEditorPane viewer = new JEditorPane();
         viewer.setEditorKit(kit);
         viewer.setEditable(false);
-        viewer.setBackground(new Color(0x0b1220));
+        viewer.setOpaque(false);
         viewer.setText(page("<p>Type a topic and press Search.</p>"));
 
         Runnable doSearch = () -> {
@@ -177,8 +176,8 @@ public class SearchITWindow {
         DefaultListModel<Article> sugModel = new DefaultListModel<>();
         JList<Article> sugList = new JList<>(sugModel);
         sugList.setFocusable(false);
-        sugList.setBackground(new Color(0x0e1830));
-        sugList.setForeground(TEXT);
+        sugList.setBackground((Theme.dark() ? new Color(0x0e1830) : new Color(0xf4f1ff)));
+        sugList.setForeground(Theme.text());
         sugList.setSelectionBackground(BLUE);
         sugList.setSelectionForeground(Color.WHITE);
         sugList.setFont(Fx.body(Font.BOLD, 15f));
@@ -199,10 +198,10 @@ public class SearchITWindow {
         sugPopup.setFocusable(false);
         sugPopup.setBorder(new LineBorder(ACCENT));
             JPanel sugBox = new JPanel(new BorderLayout());
-        sugBox.setBackground(new Color(0x0e1830));
+        sugBox.setBackground((Theme.dark() ? new Color(0x0e1830) : new Color(0xf4f1ff)));
         sugBox.add(sugList, BorderLayout.CENTER);
         sugPopup.add(sugBox);
-        sugPopup.setBackground(new Color(0x0e1830));
+        sugPopup.setBackground((Theme.dark() ? new Color(0x0e1830) : new Color(0xf4f1ff)));
 
         Runnable updateSuggestions = () -> {
             String q = searchField.getText().trim().toLowerCase();
@@ -312,22 +311,32 @@ public class SearchITWindow {
             }
         });
         
-        JScrollPane listScroll = new JScrollPane(resultList);
-        listScroll.setBorder(new LineBorder(BORDER));
-        listScroll.getViewport().setBackground(CARD);
-        listScroll.setPreferredSize(new Dimension(280, 0));
-        listScroll.getVerticalScrollBar().setUnitIncrement(16);
+        JScrollPane listScroll = Scroll.slim(new JScrollPane(resultList));
+        JScrollPane viewerScroll = Scroll.slim(new JScrollPane(viewer));
 
-        JScrollPane viewerScroll = new JScrollPane(viewer);
-        viewerScroll.setBorder(new LineBorder(BORDER));
-        viewerScroll.getVerticalScrollBar().setUnitIncrement(16);
+        GlassBox listBox = new GlassBox(new BorderLayout());
+        listBox.add(listScroll, BorderLayout.CENTER);
+        listBox.setPreferredSize(new Dimension(300, 0));
+        GlassBox viewerBox = new GlassBox(new BorderLayout());
+        viewerBox.add(viewerScroll, BorderLayout.CENTER);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, listScroll, viewerScroll);
-        split.setDividerLocation(270);
-        split.setDividerSize(6);
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, listBox, viewerBox);
+        split.setUI(new javax.swing.plaf.basic.BasicSplitPaneUI() {
+            @Override
+            public javax.swing.plaf.basic.BasicSplitPaneDivider createDefaultDivider() {
+                return new javax.swing.plaf.basic.BasicSplitPaneDivider(this) {
+                    @Override
+                    public void paint(Graphics g) {
+                        // invisible divider: the two glass cards float with a gap between them
+                    }
+                };
+            }
+        });
+        split.setDividerLocation(300);
+        split.setDividerSize(14);
         split.setContinuousLayout(true);
         split.setOpaque(false);
-        split.setBorder(new EmptyBorder(14, 14, 14, 14));
+        split.setBorder(new EmptyBorder(6, 24, 24, 30));
 
         Fx.FadePanel searchView = new Fx.FadePanel(new BorderLayout());
         searchView.setOpaque(false);
@@ -361,8 +370,8 @@ public class SearchITWindow {
         });
         ProgressPanel progressPanel = new ProgressPanel(dashboard.progress(), manager, CATEGORIES);
         shell.addScreen("progress", "Progress", "chart", progressPanel, false,
-            progressPanel::refresh);
-                shell.addScreen("saved", "Saved", "star",
+                progressPanel::refresh);
+        shell.addScreen("saved", "Saved", "star",
                 ToolScreens.saved(manager, dashboard.progress(), openArticle), false, null);
         shell.addScreen("plan", "Study plan", "plan",
                 ToolScreens.studyPlan(manager, dashboard.progress(), openArticle), false, null);
@@ -371,7 +380,7 @@ public class SearchITWindow {
         shell.addScreen("settings", "Settings", "gear", ToolScreens.settings(() -> {
             frame.dispose();
             createWindow(manager);
-        }, backdrop::setMotion, true), false, null);
+        }, backdrop::setMotion, dashboard.progress()), false, null);
         shell.addAction("Log out", "logout", () -> {
             frame.dispose();
             main(new String[0]);
@@ -380,6 +389,7 @@ public class SearchITWindow {
         // ---------- assemble ----------
         backdrop.add(shell, BorderLayout.CENTER);
         backdrop.setActiveWhen(frame::isShowing);
+        backdrop.setMotion(Prefs.motion);
 
         frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
         frame.setVisible(true);
@@ -398,6 +408,59 @@ public class SearchITWindow {
 
     // ---------- custom components ----------
 
+    /** A rounded frosted-glass box for the article list and the reader. */
+    private static class GlassBox extends JPanel {
+        GlassBox(LayoutManager layout) {
+            super(layout);
+            setOpaque(false);
+            setBorder(new EmptyBorder(10, 10, 10, 10));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            Glass.sharp(g2);
+            Shape sh = Glass.shape(2, 2, getWidth() - 4, getHeight() - 8, 26);
+            Glass.shadow(g2, 2, 2, getWidth() - 4, getHeight() - 8, 26);
+            Glass.fill(this, g2, sh, 0, null);
+            Glass.edge(g2, sh, 0);
+            g2.dispose();
+        }
+    }
+
+    /** One row of the article list: plain text, with a soft gradient pill when selected. */
+    private static class ListCell extends JLabel implements ListCellRenderer<Article> {
+        private boolean selected;
+
+        ListCell() {
+            setOpaque(false);
+            setBorder(new EmptyBorder(0, 16, 0, 12));
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends Article> list,
+                Article value, int index, boolean isSelected, boolean cellHasFocus) {
+            setText(value.getTitle());
+            setFont(list.getFont());
+            selected = isSelected;
+            setForeground(isSelected ? Color.WHITE : Theme.text());
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (selected) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                Glass.sharp(g2);
+                g2.setPaint(new GradientPaint(0, 0, new Color(0x2563eb), getWidth(), 0,
+                        new Color(0x8b5cf6)));
+                g2.fill(Glass.shape(2, 3, getWidth() - 4, getHeight() - 6, getHeight() - 6));
+                g2.dispose();
+            }
+            super.paintComponent(g);
+        }
+    }
+
     /** Text field that shows a hint while it is empty. */
     private static class HintField extends JTextField {
         private final String hint;
@@ -405,7 +468,7 @@ public class SearchITWindow {
         HintField(String hint) {
             this.hint = hint;
             setOpaque(false);
-            setForeground(TEXT);
+            setForeground(Theme.text());
             setCaretColor(ACCENT);
             setFont(Fx.body(Font.PLAIN, 16f));
             setBorder(new EmptyBorder(8, 16, 8, 8));
@@ -418,7 +481,7 @@ public class SearchITWindow {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                         RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setColor(new Color(0x7f8ea8));
+                g2.setColor(Theme.muted());
                 g2.setFont(getFont());
                 FontMetrics fm = g2.getFontMetrics();
                 g2.drawString(hint, getInsets().left,

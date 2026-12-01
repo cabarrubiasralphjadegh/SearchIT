@@ -12,6 +12,9 @@ public final class Glass {
     private Glass() {
     }
 
+    /** When false, glass cards are plain tinted glass without the blurred scene. */
+    public static boolean blur = true;
+
     public static void sharp(Graphics2D g2) {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
@@ -39,7 +42,7 @@ public final class Glass {
                             Color glow) {
         Rectangle2D b = shape.getBounds2D();
         Backdrop bd = (Backdrop) SwingUtilities.getAncestorOfClass(Backdrop.class, c);
-        BufferedImage frost = bd == null ? null : bd.frost();
+        BufferedImage frost = bd == null || !blur ? null : bd.frost();
         if (frost != null) {
             Point p = SwingUtilities.convertPoint(c, 0, 0, bd);
             Graphics2D fg = (Graphics2D) g2.create();
