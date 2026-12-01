@@ -1,2 +1,5 @@
 data/
 out/
+android/build/
+android/debug.keystore
+android/SearchIT.apk
