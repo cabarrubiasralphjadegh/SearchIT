@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** The dark circuit-board background used behind every screen. */
+/** The circuit-board background used behind every screen (Dark or Light). */
 final class CircuitView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<float[]> traces = new ArrayList<>();
@@ -53,13 +53,20 @@ final class CircuitView extends View {
     protected void onDraw(Canvas canvas) {
         int w = getWidth();
         int h = getHeight();
+        int[] bg = UI.dark
+                ? new int[]{0xFF070A14, 0xFF0B1020, 0xFF0E1226}
+                : new int[]{0xFFF6FAFF, 0xFFEAF1FB, 0xFFDCE7F6};
+        canvas.drawColor(UI.BG);
+        paint.setColor(0xFFFFFFFF);
+        paint.setAlpha(255);
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(0, 0, w * 0.6f, h,
-                new int[]{0xFF070A14, 0xFF0B1020, 0xFF0E1226},
+        paint.setShader(new LinearGradient(0, 0, w * 0.6f, h, bg,
                 new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         paint.setShader(null);
 
+        int line = UI.dark ? 0x3346C8FF : 0x400284C7;
+        int dot = UI.dark ? 0x6646C8FF : 0x800284C7;
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
@@ -70,9 +77,9 @@ final class CircuitView extends View {
             for (int k = 2; k < p.length; k += 2) {
                 path.lineTo(p[k], p[k + 1]);
             }
-            paint.setColor(0x3346C8FF);
+            paint.setColor(line);
             canvas.drawPath(path, paint);
-            paint.setColor(0x6646C8FF);
+            paint.setColor(dot);
             canvas.drawCircle(p[0], p[1], 4f * density, paint);
             canvas.drawCircle(p[p.length - 2], p[p.length - 1], 4f * density, paint);
         }
