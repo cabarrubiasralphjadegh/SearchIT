@@ -723,6 +723,20 @@ public class AppShell extends JPanel {
                 p.lineTo(4, 1);
                 g.draw(p);
                 break;
+            case "clock":
+                g.draw(new Ellipse2D.Double(-8, -8, 16, 16));
+                p.moveTo(0, -4);
+                p.lineTo(0, 0);
+                p.lineTo(4, 2);
+                g.draw(p);
+                break;
+            case "user":
+                g.draw(new Ellipse2D.Double(-3.5, -8, 7, 7));
+                p.moveTo(-8, 8);
+                p.quadTo(-8, 1, 0, 1);
+                p.quadTo(8, 1, 8, 8);
+                g.draw(p);
+                break;
             case "logout":
                 p.moveTo(-1, -8);
                 p.lineTo(-8, -8);

@@ -348,12 +348,14 @@ public class SearchITWindow {
                     searchField.setText(name);
                     searchButton.doClick();
                 }, openArticle);
+        HistoryStore hist = new HistoryStore(currentUser);
 
                         resultList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 Article viewed = resultList.getSelectedValue();
                 if (viewed != null) {
                     dashboard.addRecent(viewed);
+                    hist.add(viewed.getTitle());
                 }
             }
         });
@@ -376,6 +378,11 @@ public class SearchITWindow {
         shell.addScreen("plan", "Study plan", "plan",
                 ToolScreens.studyPlan(manager, dashboard.progress(), openArticle), false, null);
         shell.addScreen("quiz", "Quiz", "quiz", ToolScreens.quiz(manager, CATEGORIES),
+                false, null);
+        shell.addScreen("history", "History", "clock",
+                MoreScreens.history(manager, hist, dashboard.progress(), openArticle), false, null);
+        shell.addScreen("profile", "Profile", "user",
+                MoreScreens.profile(currentUser, manager, dashboard.progress(), hist, CATEGORIES),
                 false, null);
         shell.addScreen("settings", "Settings", "gear", ToolScreens.settings(() -> {
             frame.dispose();
