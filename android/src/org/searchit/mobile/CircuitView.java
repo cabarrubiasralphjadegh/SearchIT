@@ -5,16 +5,20 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PathMeasure;
 import android.graphics.Shader;
 import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** The circuit-board background used behind every screen (Dark or Light). */
+/** The circuit-board background (Dark or Light) with glowing data packets that travel along it. */
 final class CircuitView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<float[]> traces = new ArrayList<>();
+    private final List<Path> paths = new ArrayList<>();
+    private final List<PathMeasure> measures = new ArrayList<>();
+    private final float[] pos = new float[2];
     private final float density;
 
     CircuitView(Context c) {
@@ -25,6 +29,8 @@ final class CircuitView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         traces.clear();
+        paths.clear();
+        measures.clear();
         Random r = new Random(7);
         float cell = Math.max(34f * density, h / 22f);
         int[][] dirs = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
@@ -46,6 +52,13 @@ final class CircuitView extends View {
                 d = (d + turn[r.nextInt(6)] + 8) % 8;
             }
             traces.add(p);
+            Path path = new Path();
+            path.moveTo(p[0], p[1]);
+            for (int k = 2; k < p.length; k += 2) {
+                path.lineTo(p[k], p[k + 1]);
+            }
+            paths.add(path);
+            measures.add(new PathMeasure(path, false));
         }
     }
 
@@ -71,17 +84,36 @@ final class CircuitView extends View {
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeWidth(1.4f * density);
-        for (float[] p : traces) {
-            Path path = new Path();
-            path.moveTo(p[0], p[1]);
-            for (int k = 2; k < p.length; k += 2) {
-                path.lineTo(p[k], p[k + 1]);
-            }
+        for (int i = 0; i < traces.size(); i++) {
+            float[] p = traces.get(i);
             paint.setColor(line);
-            canvas.drawPath(path, paint);
+            canvas.drawPath(paths.get(i), paint);
             paint.setColor(dot);
             canvas.drawCircle(p[0], p[1], 4f * density, paint);
             canvas.drawCircle(p[p.length - 2], p[p.length - 1], 4f * density, paint);
+        }
+
+        if (UI.motion && !measures.isEmpty()) {
+            paint.setStyle(Paint.Style.FILL);
+            long now = System.currentTimeMillis();
+            int glow = UI.dark ? 0x3038BDF8 : 0x300284C7;
+            int core = UI.dark ? 0xFFB8ECFF : 0xFF0284C7;
+            for (int k = 0; k < 5; k++) {
+                PathMeasure pm = measures.get((k * 3 + 1) % measures.size());
+                float len = pm.getLength();
+                if (len <= 0f) {
+                    continue;
+                }
+                float period = 5200f + k * 1300f;
+                float t = ((now % (long) period) / period + k * 0.23f) % 1f;
+                if (pm.getPosTan(len * t, pos, null)) {
+                    paint.setColor(glow);
+                    canvas.drawCircle(pos[0], pos[1], 11f * density, paint);
+                    paint.setColor(core);
+                    canvas.drawCircle(pos[0], pos[1], 3f * density, paint);
+                }
+            }
+            postInvalidateDelayed(33);
         }
     }
 }

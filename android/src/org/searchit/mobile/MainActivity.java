@@ -3,12 +3,17 @@ package org.searchit.mobile;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.drawable.ColorDrawable;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -38,12 +43,15 @@ public class MainActivity extends Activity {
     private int qi = 0;
     private int qscore = 0;
     private String quizCat = "All";
+    private Store.Article curArticle;
+    private int navTab = 0;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         accounts = new Accounts(this);
         UI.apply(accounts.dark());
+        UI.motion = accounts.motion();
         Fonts.load(this);
         all = Store.load(this);
 
@@ -111,13 +119,108 @@ public class MainActivity extends Activity {
         return col;
     }
 
-    /** Puts a screen in the middle, no wider than maxDp, so tablets look tidy. */
+    private boolean isWide() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        return dm.widthPixels / dm.density >= 840f;
+    }
+
+    /** Puts a screen in the middle, no wider than maxDp. On wide screens a sidebar sits on the left. */
     private void putColumn(View v, int maxDp) {
         stage.removeAllViews();
+        int widthPx = getResources().getDisplayMetrics().widthPixels;
+        boolean side = navTab != 0 && isWide();
+        int railW = UI.dp(this, 232);
+        int left = side ? railW + UI.dp(this, 32) : 0;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                Math.min(UI.dp(this, maxDp), getResources().getDisplayMetrics().widthPixels), -1);
+                Math.min(UI.dp(this, maxDp), widthPx - left), -1);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.leftMargin = left;
         stage.addView(v, lp);
+        if (side) {
+            LinearLayout r = rail(navTab);
+            FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(railW, -2);
+            rp.gravity = Gravity.TOP | Gravity.START;
+            rp.leftMargin = UI.dp(this, 16);
+            rp.topMargin = UI.dp(this, 20);
+            stage.addView(r, rp);
+            pressAll(r);
+        }
+        navTab = 0;
+        pressAll(v);
+        animateIn(v);
+    }
+
+    /** Fades the screen in and lets the first cards slide up one after another. */
+    private void animateIn(View v) {
+        if (!UI.motion) {
+            return;
+        }
+        v.setAlpha(0f);
+        v.animate().alpha(1f).setDuration(240).start();
+        ScrollView sv = firstScroll(v);
+        if (sv != null && sv.getChildCount() > 0 && sv.getChildAt(0) instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) sv.getChildAt(0);
+            int n = Math.min(g.getChildCount(), 9);
+            for (int i = 0; i < n; i++) {
+                View c = g.getChildAt(i);
+                c.setAlpha(0f);
+                c.setTranslationY(UI.dp(this, 22));
+                c.animate().alpha(1f).translationY(0f).setStartDelay(60L * i + 80)
+                        .setDuration(320).start();
+            }
+        }
+    }
+
+    private ScrollView firstScroll(View v) {
+        if (v instanceof ScrollView) {
+            return (ScrollView) v;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                ScrollView f = firstScroll(g.getChildAt(i));
+                if (f != null) {
+                    return f;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Every tappable view gets a small press effect. */
+    private void pressAll(View v) {
+        if (v.hasOnClickListeners()) {
+            v.setOnTouchListener((view, e) -> {
+                if (UI.motion) {
+                    int a = e.getAction();
+                    if (a == MotionEvent.ACTION_DOWN) {
+                        view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
+                    } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                    }
+                }
+                return false;
+            });
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                pressAll(g.getChildAt(i));
+            }
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        if (screen == LOGIN || prog == null) {
+            return;
+        }
+        if (screen == READER && curArticle != null) {
+            showReader(curArticle);
+        } else if (!(screen == QUIZ && quiz != null)) {
+            go(screen);
+        }
     }
 
     private ScrollView scrollIn(LinearLayout col, LinearLayout body) {
@@ -134,18 +237,34 @@ public class MainActivity extends Activity {
         return l;
     }
 
-    private LinearLayout logo() {
+    private LinearLayout logo(float sp, boolean mark) {
         LinearLayout logo = new LinearLayout(this);
         logo.setOrientation(LinearLayout.HORIZONTAL);
         logo.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = UI.label(this, "SEARCH", 26, UI.TEXT, true);
-        TextView tag = UI.label(this, "IT", 22, UI.ONACC, true);
+        if (mark) {
+            int m = UI.dp(this, 34);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(m, m);
+            mlp.rightMargin = UI.dp(this, 10);
+            logo.addView(new MarkView(this), mlp);
+        }
+        TextView name = UI.label(this, "SEARCH", sp, UI.TEXT, true);
+        TextView tag = UI.label(this, "IT", sp * 0.85f, UI.ONACC, true);
         tag.setBackground(UI.gradientTag(this, 10));
         tag.setPadding(UI.dp(this, 10), UI.dp(this, 2), UI.dp(this, 10), UI.dp(this, 2));
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-2, -2);
         tagLp.leftMargin = UI.dp(this, 10);
         logo.addView(name);
         logo.addView(tag, tagLp);
+        TextView cursor = UI.label(this, "_", sp, UI.ACCENT, true);
+        cursor.setPadding(UI.dp(this, 4), 0, 0, 0);
+        if (UI.motion) {
+            AlphaAnimation blink = new AlphaAnimation(1f, 0.1f);
+            blink.setDuration(650);
+            blink.setRepeatMode(Animation.REVERSE);
+            blink.setRepeatCount(Animation.INFINITE);
+            cursor.startAnimation(blink);
+        }
+        logo.addView(cursor);
         return logo;
     }
 
@@ -192,27 +311,97 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    /** A password box with a show/hide eye on its right edge. */
+    private FrameLayout passField(EditText e) {
+        FrameLayout f = new FrameLayout(this);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.bottomMargin = UI.dp(this, 10);
+        f.setLayoutParams(flp);
+        e.setLayoutParams(new FrameLayout.LayoutParams(-1, -2));
+        e.setPadding(UI.dp(this, 16), UI.dp(this, 12), UI.dp(this, 52), UI.dp(this, 12));
+        f.addView(e);
+        IconView eye = new IconView(this, "eye");
+        FrameLayout.LayoutParams elp = new FrameLayout.LayoutParams(UI.dp(this, 26), UI.dp(this, 26));
+        elp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        elp.rightMargin = UI.dp(this, 14);
+        boolean[] shown = {false};
+        eye.setOnClickListener(v -> {
+            shown[0] = !shown[0];
+            int pos = Math.max(0, e.getSelectionStart());
+            if (shown[0]) {
+                e.setTransformationMethod(android.text.method.HideReturnsTransformationMethod.getInstance());
+            } else {
+                e.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
+            }
+            e.setSelection(Math.min(pos, e.getText().length()));
+            eye.setKind(shown[0] ? "eyeoff" : "eye");
+        });
+        f.addView(eye, elp);
+        return f;
+    }
+
     private void showLogin(boolean register) {
         screen = LOGIN;
+        boolean wide = isWide();
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
-        LinearLayout col = column();
-        col.setGravity(Gravity.CENTER);
-        sv.addView(col);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        int pad = UI.dp(this, 20);
+        root.setPadding(pad, pad, pad, pad);
+        sv.addView(root);
 
-        col.addView(logo());
-        TextView sub = UI.label(this, "IT learning and resource discovery", 15, UI.MUTED, false);
-        sub.setPadding(0, UI.dp(this, 6), 0, UI.dp(this, 22));
-        col.addView(sub);
+        LinearLayout brand = vertical();
+        brand.setGravity(Gravity.CENTER);
+        int bs = UI.dp(this, wide ? 150 : 96);
+        brand.addView(new MarkView(this), new LinearLayout.LayoutParams(bs, bs));
+        LinearLayout lg = logo(wide ? 36f : 28f, false);
+        lg.setPadding(0, UI.dp(this, 8), 0, 0);
+        brand.addView(lg);
+        TextView tag = UI.label(this, "Search. Learn. Discover.", 17, UI.MUTED, false);
+        tag.setGravity(Gravity.CENTER);
+        tag.setPadding(0, UI.dp(this, 6), 0, UI.dp(this, wide ? 0 : 20));
+        brand.addView(tag);
+        if (wide) {
+            root.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
+        } else {
+            root.addView(brand, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         LinearLayout card = vertical();
         card.setBackground(UI.glass(this, 22, UI.CARD, UI.EDGE));
         int p = UI.dp(this, 22);
         card.setPadding(p, p, p, p);
-        col.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        if (wide) {
+            root.addView(card, new LinearLayout.LayoutParams(UI.dp(this, 440), -2));
+            root.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.35f));
+        } else {
+            root.addView(card, new LinearLayout.LayoutParams(Math.min(UI.dp(this, 460),
+                    getResources().getDisplayMetrics().widthPixels - 2 * pad), -2));
+        }
 
-        TextView title = UI.label(this, register ? "Create account" : "Sign in", 20, UI.TEXT, true);
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setBackground(UI.glass(this, 24, UI.CARD, UI.EDGE_SOFT));
+        int tp = UI.dp(this, 4);
+        tabs.setPadding(tp, tp, tp, tp);
+        tabs.addView(navItem("Login", !register, () -> {
+            if (register) {
+                showLogin(false);
+            }
+        }));
+        tabs.addView(navItem("Register", register, () -> {
+            if (!register) {
+                showLogin(true);
+            }
+        }));
+        LinearLayout.LayoutParams tabsLp = new LinearLayout.LayoutParams(-1, -2);
+        tabsLp.bottomMargin = UI.dp(this, 16);
+        card.addView(tabs, tabsLp);
+
+        TextView title = UI.label(this, register ? "Create your account" : "Welcome back", 20, UI.TEXT, true);
         title.setPadding(0, 0, 0, UI.dp(this, 14));
         card.addView(title);
 
@@ -220,16 +409,16 @@ public class MainActivity extends Activity {
         EditText pass = field("Password", true);
         EditText confirm = register ? field("Confirm password", true) : null;
         card.addView(user);
-        card.addView(pass);
+        card.addView(passField(pass));
         if (confirm != null) {
-            card.addView(confirm);
+            card.addView(passField(confirm));
         }
 
         TextView error = UI.label(this, "", 15, UI.BAD, false);
         error.setPadding(UI.dp(this, 2), 0, 0, UI.dp(this, 8));
         card.addView(error);
 
-        card.addView(button(register ? "Create account" : "Sign in", () -> {
+        card.addView(button(register ? "Create account" : "Login", () -> {
             String u = user.getText().toString().trim();
             String pw = pass.getText().toString();
             String name = null;
@@ -260,21 +449,56 @@ public class MainActivity extends Activity {
             showBrowse();
         }));
 
-        TextView switcher = UI.label(this,
-                register ? "Already have an account? Sign in" : "New here? Create an account",
-                16, UI.ACCENT, false);
-        switcher.setTypeface(Fonts.bold());
-        switcher.setGravity(Gravity.CENTER);
-        switcher.setPadding(0, UI.dp(this, 16), 0, UI.dp(this, 4));
-        switcher.setOnClickListener(v -> showLogin(!register));
-        card.addView(switcher);
+        putColumn(sv, 1100);
+    }
 
-        putColumn(sv, 460);
+    /** The Popular Topics row on the Home screen. Tapping a tile filters the list. */
+    private View popularRow() {
+        LinearLayout wrap = vertical();
+        TextView head = UI.label(this, "Popular Topics", 17, UI.TEXT, true);
+        head.setPadding(UI.dp(this, 2), UI.dp(this, 16), 0, UI.dp(this, 8));
+        wrap.addView(head);
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(row);
+        String[] names = {"Programming", "Networking", "Cybersecurity", "Database Management", "Web Development"};
+        String[] shortNames = {"Programming", "Networking", "Cybersecurity", "Databases", "Web Dev"};
+        String[] kinds = {"code", "network", "shield", "db", "web"};
+        for (int i = 0; i < names.length; i++) {
+            String full = names[i];
+            boolean on = category.equals(full);
+            LinearLayout t = vertical();
+            t.setGravity(Gravity.CENTER_HORIZONTAL);
+            t.setBackground(UI.glass(this, 16, UI.CARD, on ? UI.ACCENT : UI.EDGE_SOFT));
+            t.setPadding(UI.dp(this, 8), UI.dp(this, 12), UI.dp(this, 8), UI.dp(this, 10));
+            int is = UI.dp(this, 34);
+            t.addView(new IconView(this, kinds[i]), new LinearLayout.LayoutParams(is, is));
+            TextView l = UI.label(this, shortNames[i], 13, UI.TEXT, false);
+            l.setTypeface(Fonts.bold());
+            l.setSingleLine(true);
+            l.setPadding(0, UI.dp(this, 6), 0, 0);
+            t.addView(l);
+            t.setOnClickListener(v -> {
+                category = on ? "All" : full;
+                showBrowse();
+            });
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(UI.dp(this, 104), -2);
+            tlp.rightMargin = UI.dp(this, 10);
+            row.addView(t, tlp);
+        }
+        wrap.addView(hs);
+        return wrap;
     }
 
     // ------------------------------------------------------------------- Nav
 
     private void addNav(LinearLayout col, int tab) {
+        navTab = tab;
+        if (isWide()) {
+            return;
+        }
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackground(UI.glass(this, 26, UI.CARD, UI.EDGE_SOFT));
@@ -307,12 +531,45 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- Browse
 
+    private LinearLayout rail(int tab) {
+        LinearLayout r = vertical();
+        r.setBackground(UI.glass(this, 26, UI.CARD, UI.EDGE_SOFT));
+        int p = UI.dp(this, 14);
+        r.setPadding(p, p, p, p);
+        LinearLayout lg = logo(20f, false);
+        lg.setPadding(UI.dp(this, 4), UI.dp(this, 4), 0, UI.dp(this, 14));
+        r.addView(lg);
+        String[] names = {"Browse", "Plan", "Quiz", "Saved", "Progress", "Settings"};
+        int[] ids = {BROWSE, PLAN, QUIZ, SAVED, PROGRESS, SETTINGS};
+        for (int i = 0; i < names.length; i++) {
+            int id = ids[i];
+            r.addView(railItem(names[i], id == tab, () -> go(id)));
+        }
+        return r;
+    }
+
+    private TextView railItem(String text, boolean on, Runnable click) {
+        TextView t = UI.label(this, text, 17, on ? UI.ONACC : UI.TEXT, false);
+        t.setTypeface(Fonts.bold());
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(UI.dp(this, 16), UI.dp(this, 12), UI.dp(this, 16), UI.dp(this, 12));
+        if (on) {
+            t.setBackground(UI.gradientTag(this, 16));
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = UI.dp(this, 6);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(v -> click.run());
+        return t;
+    }
+
     private void showBrowse() {
         screen = BROWSE;
         LinearLayout col = column();
 
-        col.addView(logo());
-        TextView sub = UI.label(this, "IT learning and resource discovery", 15, UI.MUTED, false);
+        col.addView(UI.label(this, "Welcome to", 16, UI.MUTED, false));
+        col.addView(logo(28f, true));
+        TextView sub = UI.label(this, "Explore the world of IT", 15, UI.MUTED, false);
         sub.setPadding(0, UI.dp(this, 4), 0, UI.dp(this, 14));
         col.addView(sub);
 
@@ -327,6 +584,7 @@ public class MainActivity extends Activity {
         box.setBackground(UI.glass(this, 16, UI.CARD, UI.EDGE));
         box.setPadding(UI.dp(this, 16), UI.dp(this, 12), UI.dp(this, 16), UI.dp(this, 12));
         col.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        col.addView(popularRow());
 
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
         chipScroll.setHorizontalScrollBarEnabled(false);
@@ -445,6 +703,7 @@ public class MainActivity extends Activity {
 
     private void showReader(Store.Article a) {
         screen = READER;
+        curArticle = a;
         LinearLayout col = column();
 
         LinearLayout top = new LinearLayout(this);
@@ -911,6 +1170,18 @@ public class MainActivity extends Activity {
         acc.addView(out);
         body.addView(acc);
 
+        LinearLayout motionPanel = panel("MOTION");
+        LinearLayout mrow = new LinearLayout(this);
+        mrow.setOrientation(LinearLayout.HORIZONTAL);
+        mrow.addView(chip("On", UI.motion, () -> setMotion(true)));
+        mrow.addView(chip("Off", !UI.motion, () -> setMotion(false)));
+        motionPanel.addView(mrow);
+        TextView mnote = UI.label(this,
+                "Animated background, screen transitions and press effects.", 14, UI.MUTED, false);
+        mnote.setPadding(0, UI.dp(this, 8), 0, 0);
+        motionPanel.addView(mnote);
+        body.addView(motionPanel);
+
         LinearLayout theme = panel("THEME");
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -962,6 +1233,13 @@ public class MainActivity extends Activity {
         lp.topMargin = UI.dp(this, 12);
         t.setLayoutParams(lp);
         return t;
+    }
+
+    private void setMotion(boolean on) {
+        accounts.setMotion(on);
+        UI.motion = on;
+        circuit.invalidate();
+        showSettings();
     }
 
     private void setTheme(boolean dark) {

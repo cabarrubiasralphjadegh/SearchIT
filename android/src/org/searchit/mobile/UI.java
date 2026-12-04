@@ -8,6 +8,7 @@ import android.widget.TextView;
 /** Shared colors and small helpers so every screen has the same minimalist glass look. */
 final class UI {
     static boolean dark = true;
+    static boolean motion = true;
     static int TEXT, MUTED, ACCENT, VIOLET, CARD, EDGE, EDGE_SOFT, ONACC, HINT, BG, BAD, GOOD;
 
     static {

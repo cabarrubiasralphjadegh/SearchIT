@@ -17,7 +17,7 @@ echo "1/5 packaging resources"
 LINK_RES=""
 if [ -d res ] && [ -n "$(ls -A res 2>/dev/null)" ]; then
   "$BT/aapt2" compile --dir res -o build/res.zip
-  LINK_RES="-R build/res.zip"
+  LINK_RES="--auto-add-overlay -R build/res.zip"
 fi
 "$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml \
   $LINK_RES -A assets --min-sdk-version 26 --target-sdk-version 34

@@ -72,6 +72,8 @@ final class Accounts {
     String current() { return sp.getString("current", null); }
     void setCurrent(String name) { sp.edit().putString("current", name).apply(); }
     void logout() { sp.edit().remove("current").apply(); }
+    boolean motion() { return sp.getBoolean("motion", true); }
+    void setMotion(boolean m) { sp.edit().putBoolean("motion", m).apply(); }
     boolean dark() { return sp.getBoolean("dark", true); }
     void setDark(boolean d) { sp.edit().putBoolean("dark", d).apply(); }
 }
