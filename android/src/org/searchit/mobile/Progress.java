@@ -140,6 +140,32 @@ final class Progress {
         return now;
     }
 
+    /** Remembers an opened article, newest first, at most 30. */
+    void addHistory(String title) {
+        List<String> l = historyList();
+        l.remove(title);
+        l.add(0, title);
+        while (l.size() > 30) {
+            l.remove(l.size() - 1);
+        }
+        sp.edit().putString("history", TextUtils.join("\n", l)).apply();
+    }
+
+    List<String> historyList() {
+        List<String> l = new ArrayList<>();
+        String s = sp.getString("history", "");
+        if (!s.isEmpty()) {
+            for (String x : s.split("\n")) {
+                l.add(x);
+            }
+        }
+        return l;
+    }
+
+    void clearHistory() {
+        sp.edit().remove("history").apply();
+    }
+
     int goal() {
         return sp.getInt("goal", 3);
     }
