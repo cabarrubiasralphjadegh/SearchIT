@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
             "Progress", "Profile", "About", "Settings"};
     private static final int[] NAV_IDS = {BROWSE, PLAN, QUIZ, SAVED, HISTORY, PROGRESS, PROFILE,
             ABOUT, SETTINGS};
+    private static final String[] NAV_ICONS = {"home", "plan", "quiz", "star", "clock", "chart",
+            "user", "info", "gear"};
 
     private Accounts accounts;
     private Progress prog;
@@ -49,6 +51,7 @@ public class MainActivity extends Activity {
     private String quizCat = "All";
     private Store.Article curArticle;
     private int navTab = 0;
+    private boolean loginRegister = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -130,22 +133,24 @@ public class MainActivity extends Activity {
     }
 
     private boolean isWide() {
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        return dm.widthPixels / dm.density >= 840f;
+        return getResources().getConfiguration().screenWidthDp >= 840;
     }
 
     /** Puts a screen in the middle, no wider than maxDp. On wide screens a sidebar sits on the left. */
     private void putColumn(View v, int maxDp) {
         stage.removeAllViews();
-        int widthPx = getResources().getDisplayMetrics().widthPixels;
         boolean side = navTab != 0 && isWide();
         int railW = UI.dp(this, 232);
         int left = side ? railW + UI.dp(this, 32) : 0;
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                Math.min(UI.dp(this, maxDp), widthPx - left), -1);
-        lp.gravity = Gravity.CENTER_HORIZONTAL;
-        lp.leftMargin = left;
-        stage.addView(v, lp);
+        FrameLayout holder = new FrameLayout(this);
+        CappedFrame cap = new CappedFrame(this, UI.dp(this, maxDp));
+        cap.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -1);
+        cp.gravity = Gravity.CENTER_HORIZONTAL;
+        holder.addView(cap, cp);
+        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -1);
+        hp.leftMargin = left;
+        stage.addView(holder, hp);
         if (side) {
             LinearLayout r = rail(navTab);
             FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(railW, -2);
@@ -166,7 +171,9 @@ public class MainActivity extends Activity {
             return;
         }
         v.setAlpha(0f);
-        v.animate().alpha(1f).setDuration(240).start();
+        v.setTranslationX(UI.dp(this, 48));
+        v.animate().alpha(1f).translationX(0f).setDuration(320)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         ScrollView sv = firstScroll(v);
         if (sv != null && sv.getChildCount() > 0 && sv.getChildAt(0) instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) sv.getChildAt(0);
@@ -174,7 +181,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < n; i++) {
                 View c = g.getChildAt(i);
                 c.setAlpha(0f);
-                c.setTranslationY(UI.dp(this, 22));
+                c.setTranslationY(UI.dp(this, 14));
                 c.animate().alpha(1f).translationY(0f).setStartDelay(60L * i + 80)
                         .setDuration(320).start();
             }
@@ -223,7 +230,11 @@ public class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration cfg) {
         super.onConfigurationChanged(cfg);
-        if (screen == LOGIN || prog == null) {
+        if (screen == LOGIN) {
+            showLogin(loginRegister);
+            return;
+        }
+        if (prog == null) {
             return;
         }
         if (screen == READER && curArticle != null) {
@@ -352,6 +363,7 @@ public class MainActivity extends Activity {
 
     private void showLogin(boolean register) {
         screen = LOGIN;
+        loginRegister = register;
         boolean wide = isWide();
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
@@ -519,9 +531,7 @@ public class MainActivity extends Activity {
         View[] active = new View[1];
         for (int i = 0; i < NAV_NAMES.length; i++) {
             int id = NAV_IDS[i];
-            TextView t = navItem(NAV_NAMES[i], id == tab, () -> go(id));
-            t.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-            t.setPadding(UI.dp(this, 16), UI.dp(this, 10), UI.dp(this, 16), UI.dp(this, 10));
+            View t = navIcon(NAV_NAMES[i], NAV_ICONS[i], id == tab, () -> go(id));
             nav.addView(t);
             if (id == tab) {
                 active[0] = t;
@@ -566,24 +576,57 @@ public class MainActivity extends Activity {
         int[] ids = NAV_IDS;
         for (int i = 0; i < names.length; i++) {
             int id = ids[i];
-            r.addView(railItem(names[i], id == tab, () -> go(id)));
+            r.addView(railItem(names[i], NAV_ICONS[i], id == tab, () -> go(id)));
         }
         return r;
     }
 
-    private TextView railItem(String text, boolean on, Runnable click) {
+    private LinearLayout railItem(String text, String icon, boolean on, Runnable click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(UI.dp(this, 16), UI.dp(this, 9), UI.dp(this, 16), UI.dp(this, 9));
+        IconView ic = new IconView(this, icon);
+        ic.setColor(on ? UI.ONACC : UI.ACCENT);
+        row.addView(ic, new LinearLayout.LayoutParams(UI.dp(this, 22), UI.dp(this, 22)));
         TextView t = UI.label(this, text, 17, on ? UI.ONACC : UI.TEXT, false);
         t.setTypeface(Fonts.bold());
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(UI.dp(this, 16), UI.dp(this, 9), UI.dp(this, 16), UI.dp(this, 9));
+        t.setPadding(UI.dp(this, 14), 0, 0, 0);
+        row.addView(t);
         if (on) {
-            t.setBackground(UI.gradientTag(this, 16));
+            row.setBackground(UI.gradientTag(this, 16));
+            if (UI.motion) {
+                AlphaAnimation glow = new AlphaAnimation(0f, 1f);
+                glow.setDuration(300);
+                row.startAnimation(glow);
+            }
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = UI.dp(this, 6);
-        t.setLayoutParams(lp);
-        t.setOnClickListener(v -> click.run());
-        return t;
+        row.setLayoutParams(lp);
+        row.setOnClickListener(v -> click.run());
+        return row;
+    }
+
+    /** A bottom-bar item for narrow screens: icon above the name. */
+    private LinearLayout navIcon(String text, String icon, boolean on, Runnable click) {
+        LinearLayout col = vertical();
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(UI.dp(this, 14), UI.dp(this, 8), UI.dp(this, 14), UI.dp(this, 8));
+        IconView ic = new IconView(this, icon);
+        ic.setColor(on ? UI.ONACC : UI.ACCENT);
+        col.addView(ic, new LinearLayout.LayoutParams(UI.dp(this, 22), UI.dp(this, 22)));
+        TextView t = UI.label(this, text, 12, on ? UI.ONACC : UI.TEXT, false);
+        t.setTypeface(Fonts.bold());
+        t.setSingleLine(true);
+        t.setPadding(0, UI.dp(this, 3), 0, 0);
+        col.addView(t);
+        if (on) {
+            col.setBackground(UI.gradientTag(this, 20));
+        }
+        col.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        col.setOnClickListener(v -> click.run());
+        return col;
     }
 
     private void showBrowse() {
