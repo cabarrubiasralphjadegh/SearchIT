@@ -1269,6 +1269,7 @@ public class MainActivity extends Activity {
         head.addView(avatar, new LinearLayout.LayoutParams(size, size));
         TextView name = UI.label(this, who, 22, UI.TEXT, true);
         name.setPadding(0, UI.dp(this, 10), 0, 0);
+        name.setGravity(Gravity.CENTER);
         head.addView(name);
         body.addView(head);
 
