@@ -395,6 +395,8 @@ public class SearchITWindow {
             main(new String[0]);
         });
 
+        dashboard.setNavigator(shell::show);
+
         // ---------- assemble ----------
         backdrop.add(shell, BorderLayout.CENTER);
         backdrop.setActiveWhen(frame::isShowing);

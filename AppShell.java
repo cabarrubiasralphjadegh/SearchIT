@@ -115,7 +115,7 @@ public class AppShell extends JPanel {
     public void show(String key) {
         for (int i = 0; i < items.size(); i++) {
             if (key.equals(items.get(i).key)) {
-                select(i, false);
+                select(i, true);
                 return;
             }
         }
