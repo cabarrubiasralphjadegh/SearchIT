@@ -199,4 +199,42 @@ final class MoreScreens {
         c.add(label(value, Fx.heading(Font.BOLD, 22f), Theme.text()), BorderLayout.CENTER);
         return c;
     }
+
+    // ------------------------------------------------------------------
+    // About
+    // ------------------------------------------------------------------
+
+    /** What Search IT is, what it can do, what it is built with, and who made it. */
+    static JPanel about(ArticleManager manager, String[] categories) {
+        JPanel body = column();
+        JPanel p = ToolScreens.screen("About", "What Search IT is and what it can do.", body, null);
+        int total = manager.getAllArticles().size();
+        body.add(aboutCard("SEARCH IT 1.0",
+                "A Java-based IT learning and resource discovery platform with " + total
+                        + " articles across " + categories.length + " categories."));
+        body.add(Box.createVerticalStrut(12));
+        body.add(aboutCard("WHAT YOU CAN DO",
+                "+  Search topics, terms and sections, and filter by category<br>"
+                        + "+  Read full articles, with numbered sections<br>"
+                        + "+  Save favorites and see your reading history<br>"
+                        + "+  Follow a study plan and track your progress<br>"
+                        + "+  Take quizzes (140 questions)<br>"
+                        + "+  Switch between Dark and Light themes"));
+        body.add(Box.createVerticalStrut(12));
+        body.add(aboutCard("BUILT WITH",
+                "Java and Swing. Accounts (passwords are stored hashed) and progress are saved on this computer only."));
+        body.add(Box.createVerticalStrut(12));
+        body.add(aboutCard("PROJECT",
+                "Final project for Programming 1 (Java), BSIT.<br>Developer: Ralph Jade L. Cabarrubias"));
+        return p;
+    }
+
+    private static JComponent aboutCard(String kicker, String html) {
+        ToolScreens.Card c = new ToolScreens.Card(new BorderLayout(0, 8));
+        c.add(label(kicker, Fx.body(Font.BOLD, 13f), Theme.kicker()), BorderLayout.NORTH);
+        c.add(label("<html><body style='width:520px'>" + html + "</body></html>",
+                Fx.body(Font.PLAIN, 15f), Theme.text()), BorderLayout.CENTER);
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
+        return c;
+    }
 }

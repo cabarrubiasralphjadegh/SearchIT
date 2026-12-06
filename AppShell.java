@@ -5,6 +5,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,13 +81,10 @@ public class AppShell extends JPanel {
         JPanel sideWrap = new JPanel(new GridBagLayout());
         sideWrap.setOpaque(false);
         GridBagConstraints sc = new GridBagConstraints();
-        sc.anchor = GridBagConstraints.NORTH;
-        sc.insets = new Insets(26, 22, 0, 0);
-        sideWrap.add(iconNav, sc);
-        sc.gridy = 1;
+        sc.fill = GridBagConstraints.BOTH;
         sc.weighty = 1;
-        sc.insets = new Insets(0, 0, 0, 0);
-        sideWrap.add(Box.createGlue(), sc);
+        sc.insets = new Insets(22, 22, 22, 0);
+        sideWrap.add(iconNav, sc);
 
         add(top, BorderLayout.NORTH);
         add(sideWrap, BorderLayout.WEST);
@@ -215,15 +213,16 @@ public class AppShell extends JPanel {
     // ------------------------------------------------------------------
 
     private class IconNav extends JComponent {
-        private static final int D = 46;
-        private static final int GAP = 12;
-        private static final int PAD = 13;
-        private double hy = PAD + D / 2.0;     // highlight centre, animated
+        private static final int W = 224;       // sidebar width
+        private static final int ROW = 44;      // height of one item
+        private static final int GAP = 6;
+        private static final int PAD = 14;
+        private static final int DIV = 16;      // extra room for the divider
+        private double hy = PAD + ROW / 2.0;     // highlight centre, animated
         private int hover = -1;
 
         IconNav() {
             setOpaque(false);
-            setToolTipText("");
             addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
                 @Override
                 public void mouseMoved(MouseEvent e) {
@@ -261,9 +260,9 @@ public class AppShell extends JPanel {
         private double centerY(int index) {
             double y = PAD;
             for (int i = 0; i < index; i++) {
-                y += D + GAP + (isLastScreen(i) ? 14 : 0);
+                y += ROW + GAP + (isLastScreen(i) ? DIV : 0);
             }
-            return y + D / 2.0;
+            return y + ROW / 2.0;
         }
 
         /** There is a thin divider between the screens and the action buttons. */
@@ -274,7 +273,7 @@ public class AppShell extends JPanel {
 
         private int indexAt(int y) {
             for (int i = 0; i < items.size(); i++) {
-                if (Math.abs(y - centerY(i)) <= D / 2.0) {
+                if (Math.abs(y - centerY(i)) <= ROW / 2.0) {
                     return i;
                 }
             }
@@ -290,23 +289,25 @@ public class AppShell extends JPanel {
             });
         }
 
-        @Override
-        public String getToolTipText(MouseEvent e) {
-            int i = indexAt(e.getY());
-            return i < 0 ? null : items.get(i).label;
-        }
-
-        @Override
-        public Dimension getPreferredSize() {
+        private int itemsHeight() {
             int n = items.size();
             int extra = 0;
             for (int i = 0; i < n; i++) {
                 if (isLastScreen(i)) {
-                    extra += 14;
+                    extra += DIV;
                 }
             }
-            return new Dimension(D + 2 * 13, Math.max(D + 2 * PAD,
-                    n * (D + GAP) - GAP + 2 * PAD + extra));
+            return n * (ROW + GAP) - GAP + 2 * PAD + extra;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(W, itemsHeight() + 40);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(W, itemsHeight());
         }
 
         @Override
@@ -315,40 +316,80 @@ public class AppShell extends JPanel {
             Glass.sharp(g2);
             int w = getWidth();
             int h = getHeight();
-            Shape body = Glass.shape(1, 1, w - 2, h - 2, w);
-            Glass.shadow(g2, 1, 1, w - 2, h - 2, w);
+            Shape body = Glass.shape(1, 1, w - 2, h - 2, 30);
+            Glass.shadow(g2, 1, 1, w - 2, h - 2, 30);
             Glass.fill(this, g2, body, 0, null);
             Glass.edge(g2, body, 0);
 
             boolean dark = Theme.dark();
-            // the glowing highlight
-            double cx = w / 2.0;
-            for (int i = 4; i >= 1; i--) {
-                g2.setColor(dark ? new Color(127, 212, 255, 20) : new Color(106, 84, 214, 18));
-                double r = D / 2.0 + i * 3;
-                g2.fill(new Ellipse2D.Double(cx - r, hy - r, r * 2, r * 2));
-            }
-            g2.setColor(dark ? Color.WHITE : new Color(0x5b46d6));
-            g2.fill(new Ellipse2D.Double(cx - D / 2.0, hy - D / 2.0, D, D));
+            Color on1 = dark ? new Color(0x2a9dff) : new Color(0x7b5cf0);
+            Color on2 = dark ? new Color(0x1260e6) : new Color(0x4a3bc8);
+            int bx = PAD;
+            int bw = w - 2 * PAD;
 
+            // the highlight bar that slides between items
+            for (int i = 3; i >= 1; i--) {
+                g2.setColor(new Color(on1.getRed(), on1.getGreen(), on1.getBlue(), 16));
+                g2.fill(new RoundRectangle2D.Double(bx - i * 2, hy - ROW / 2.0 - i * 2,
+                        bw + i * 4, ROW + i * 4, 18 + i * 3, 18 + i * 3));
+            }
+            g2.setPaint(new GradientPaint(bx, 0, on1, bx + bw, 0, on2));
+            g2.fill(new RoundRectangle2D.Double(bx, hy - ROW / 2.0, bw, ROW, 18, 18));
+
+            Font labelFont = Fx.heading(Font.BOLD, 15f);
+            g2.setFont(labelFont);
+            FontMetrics fm = g2.getFontMetrics();
             for (int i = 0; i < items.size(); i++) {
                 double cy = centerY(i);
                 if (isLastScreen(i)) {
-                    g2.setColor(Theme.ink(60));
-                    g2.fillRect(w / 2 - 15, (int) (cy + D / 2.0 + GAP / 2.0 + 2), 30, 1);
+                    g2.setColor(Theme.ink(50));
+                    g2.fillRect(bx + 8, (int) (cy + ROW / 2.0 + GAP / 2.0 + DIV / 2.0 - 1),
+                            bw - 16, 1);
                 }
-                if (i == hover && i != selected) {
-                    g2.setColor(Theme.ink(40));
-                    g2.fill(new Ellipse2D.Double(cx - D / 2.0, cy - D / 2.0, D, D));
+                boolean sel = Math.abs(cy - hy) < ROW / 2.0 && items.get(i).action == null;
+                if (i == hover && !sel) {
+                    g2.setColor(Theme.ink(34));
+                    g2.fill(new RoundRectangle2D.Double(bx, cy - ROW / 2.0, bw, ROW, 18, 18));
                 }
-                boolean on = Math.abs(cy - hy) < D / 2.0 && items.get(i).action == null;
-                Color c = on ? (dark ? new Color(0x14183a) : Color.WHITE)
+                Color c = sel ? Color.WHITE
                         : (dark ? new Color(0xe8f0ff) : new Color(0x3a2f80));
-                drawIcon(g2, items.get(i).icon, cx, cy, c);
+                drawIcon(g2, items.get(i).icon, bx + 28, cy, c);
+                g2.setColor(c);
+                g2.setFont(labelFont);
+                g2.drawString(items.get(i).label, bx + 56,
+                        (int) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
+            }
+
+            // footer: the version, and a quote when there is room
+            int top = itemsHeight();
+            if (h >= top + 150) {
+                int qh = 74;
+                int qy = h - 52 - qh;
+                g2.setColor(Theme.ink(24));
+                g2.fill(new RoundRectangle2D.Double(bx, qy, bw, qh, 18, 18));
+                g2.setColor(Theme.ink(60));
+                g2.draw(new RoundRectangle2D.Double(bx, qy, bw, qh, 18, 18));
+                g2.setFont(Fx.heading(Font.ITALIC, 14f));
+                g2.setColor(dark ? new Color(0xe8f0ff) : new Color(0x3a2f80));
+                String[] lines = {"\u201cKnowledge is the key", "to a smarter future.\u201d"};
+                FontMetrics qm = g2.getFontMetrics();
+                for (int k = 0; k < lines.length; k++) {
+                    g2.drawString(lines[k], bx + (bw - qm.stringWidth(lines[k])) / 2,
+                            qy + 32 + k * 20);
+                }
+            }
+            if (h >= top + 30) {
+                g2.setFont(Fx.heading(Font.PLAIN, 11f));
+                g2.setColor(Theme.ink(150));
+                g2.fill(new Ellipse2D.Double(bx + 8, h - 33, 8, 8));
+                g2.drawString("SEARCH IT v1.0.0", bx + 24, h - 25);
             }
             g2.dispose();
         }
     }
+
+    // marker so this script can tell it has already run
+    private static final String LabelNav = "wide";
 
     // ------------------------------------------------------------------
     // pill menu across the top with a sliding highlight
@@ -736,6 +777,11 @@ public class AppShell extends JPanel {
                 p.quadTo(-8, 1, 0, 1);
                 p.quadTo(8, 1, 8, 8);
                 g.draw(p);
+                break;
+            case "info":
+                g.draw(new Ellipse2D.Double(-8, -8, 16, 16));
+                g.draw(new java.awt.geom.Line2D.Double(0, -1, 0, 4));
+                g.fill(new Ellipse2D.Double(-1, -5.5, 2, 2));
                 break;
             case "logout":
                 p.moveTo(-1, -8);

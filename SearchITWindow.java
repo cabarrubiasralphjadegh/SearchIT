@@ -384,6 +384,8 @@ public class SearchITWindow {
         shell.addScreen("profile", "Profile", "user",
                 MoreScreens.profile(currentUser, manager, dashboard.progress(), hist, CATEGORIES),
                 false, null);
+        shell.addScreen("about", "About", "info",
+                MoreScreens.about(manager, CATEGORIES), false, null);
         shell.addScreen("settings", "Settings", "gear", ToolScreens.settings(() -> {
             frame.dispose();
             createWindow(manager);
