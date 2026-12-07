@@ -1,4 +1,4 @@
-const CACHE = "searchit-v1";
+const CACHE = "searchit-v2";
 const FILES = [
   "./", "index.html", "articles.json", "manifest.json",
   "icon.svg", "icon-192.png", "icon-512.png",
