@@ -221,6 +221,19 @@ body.reduce::after { display: none; }
   .banner .mark { width: 96px; height: 96px; }
 }
 
+/* quiz */
+.qbox { max-width: 1100px; }
+.qq { font-family: var(--head); font-weight: 400; font-size: clamp(20px, 2.6vw, 28px); line-height: 1.3; margin: 4px 0 20px; }
+.qgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.qopt { border: 1.5px solid var(--edge); background: rgba(255,255,255,.07); color: #fff; border-radius: 24px; padding: 18px 16px; min-height: 78px; font-weight: 700; font-size: 18px; text-align: center; transition: border-color .2s, background .2s, transform .2s; }
+.qopt:hover:not(:disabled) { border-color: var(--cyan); background: rgba(56,189,248,.14); transform: translateY(-2px); }
+.qopt:disabled { cursor: default; color: #fff; }
+.qopt.ok { background: rgba(45,212,191,.26); border-color: #2dd4bf; }
+.qopt.bad { background: rgba(244,114,182,.24); border-color: #f472b6; }
+.fb { min-height: 28px; margin-top: 18px; font-weight: 700; font-size: 19px; }
+.why { color: var(--muted); min-height: 26px; }
+.big-score { font-family: var(--head); font-size: clamp(34px, 6vw, 52px); color: var(--cyan); }
+
 /* ---------- login (same lamp scene as the desktop app) ---------- */
 body.locked { overflow: hidden; }
 .login { --acc: #38bdf8; position: fixed; inset: 0; z-index: 100; background: #060914; transition: opacity .5s; overflow: hidden; }
@@ -350,6 +363,7 @@ body.locked { overflow: hidden; }
 const CATS = ["Programming", "Computer Fundamentals", "Networking", "Web Development", "Database Management", "Cybersecurity", "Emerging Technologies"];
 const GLOW = ["#38bdf8", "#8b5cf6", "#22d3ee", "#a78bfa", "#60a5fa", "#c084fc", "#2dd4bf"];
 let ARTICLES = [];
+let QUIZ = [];
 let currentUser = null;
 
 const $ = (s) => document.querySelector(s);
@@ -361,6 +375,8 @@ const ICONS = {
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   browse: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
   chart: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+  plan: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M9 15l2 2 4-4"/>',
+  quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2-2.5 3.7M12 17.2v.01"/>',
   star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
@@ -389,7 +405,7 @@ function data() {
   try { P = JSON.parse(localStorage.getItem("searchit.data." + (currentUser || "guest").toLowerCase())); } catch (e) { P = null; }
   P = P || {};
   P.read = P.read || {}; P.opens = P.opens || {}; P.saved = P.saved || []; P.hist = P.hist || [];
-  P.size = P.size || 0; P.reduce = !!P.reduce;
+  P.size = P.size || 0; P.reduce = !!P.reduce; P.goal = P.goal || 3;
   return P;
 }
 function save() { try { localStorage.setItem("searchit.data." + (currentUser || "guest").toLowerCase(), JSON.stringify(P)); } catch (e) { /* storage blocked */ } }
@@ -547,7 +563,7 @@ function overviewView() {
     return `<a class="tile" href="#/browse/${encodeURIComponent(t[1])}">${ic(t[2], 34)}<b>${t[0]}</b><small>${n} ${n === 1 ? "article" : "articles"}</small></a>`;
   }).join("") + `</div></div></section>`;
   h += `<section class="duo" ${rise()}><div class="glass"><p class="kick" style="--c:#a78bfa">QUICK ACCESS</p><div class="tiles">` +
-    [["Search", "search", "Find any topic", "#/browse"], ["Favorites", "star", "Saved articles", "#/saved"], ["Progress", "chart", "Your learning", "#/progress"], ["History", "clock", "What you opened", "#/history"]]
+    [["Search", "search", "Find any topic", "#/browse"], ["Favorites", "star", "Saved articles", "#/saved"], ["Progress", "chart", "Your learning", "#/progress"], ["Take a Quiz", "quiz", "Test yourself", "#/quiz"]]
       .map((t) => `<a class="tile" href="${t[3]}">${ic(t[1], 34)}<b>${t[0]}</b><small>${t[2]}</small></a>`).join("") +
     `</div></div><div class="glass" style="--c:#38bdf8"><p class="kick">YOUR PROFILE</p><div class="who"><div class="big">${esc(currentUser.charAt(0).toUpperCase())}</div><div><b>${esc(currentUser)}</b><span>Search IT learner</span></div></div>` +
     `<div class="line"><span>Saved articles</span><b>${d.saved.length}</b></div><div class="line"><span>Articles opened</span><b>${d.hist.length}</b></div><div class="line"><span>Reading streak</span><b>${st} ${st === 1 ? "day" : "days"}</b></div></div></section>`;
@@ -635,7 +651,7 @@ function profileView() {
 function aboutView() {
   const total = ARTICLES.length, n = categoryNames().length;
   const cards = [["SEARCH IT 1.0", `A Java-based IT learning and resource discovery platform with ${total} articles across ${n} categories.`],
-    ["WHAT YOU CAN DO", "Search topics, terms and sections, and filter by category.<br>Read full articles, with numbered sections.<br>Save favorites and see your reading history.<br>Track your progress by category and by week."],
+    ["WHAT YOU CAN DO", "Search topics, terms and sections, and filter by category.<br>Read full articles, with numbered sections.<br>Save favorites and see your reading history.<br>Follow a study plan and track your progress by category and by week.<br>Take quizzes (" + QUIZ.length + " questions)."],
     ["BUILT WITH", "Java and Swing for the desktop app, Java for the Android app, and plain HTML, CSS and JavaScript for this web version. Accounts (passwords are stored hashed) and progress are saved on your own device only."],
     ["PROJECT", "Final project for Programming 1 (Java), BSIT.<br>Developer: Ralph Jade L. Cabarrubias"],
     ["GET THE APPS", `<a href="download.html">Download the desktop and Android apps</a>`]];
@@ -651,8 +667,75 @@ function settingsView() {
     `<div class="glass"><p class="kick" style="--c:#fb7185">RESET</p><p class="note">Clears your reads, streak, saved articles and history on this device.</p><div class="opts"><button class="btn2 danger" type="button" data-act="reset">Reset my progress</button></div></div></div>`);
 }
 
+
+/* ---------- study plan ---------- */
+function planView() {
+  const d = data(), goal = d.goal || 3, today = dayStr(0);
+  const done = ARTICLES.filter((a) => d.read[a.title] === today).length;
+  const pool = ARTICLES.map((a, i) => i).filter((i) => !d.read[ARTICLES[i].title]);
+  const plan = [], used = [];
+  while (plan.length < goal && pool.length) {
+    let k = pool.findIndex((i) => !used.includes(ARTICLES[i].category));
+    if (k < 0) { used.length = 0; k = 0; }
+    used.push(ARTICLES[pool[k]].category);
+    plan.push(pool.splice(k, 1)[0]);
+  }
+  const pct = Math.min(100, Math.round(100 * done / goal));
+  const chips = [1, 2, 3, 5].map((n) => `<button class="btn2${n === goal ? " on" : ""}" type="button" data-act="goal" data-v="${n}">${n} ${n === 1 ? "article" : "articles"}</button>`).join("");
+  show(head("Study plan", "Pick how much you want to read today and Search IT lines it up for you.") +
+    `<div class="stack"><div class="glass" ${rise()}><p class="kick">TODAY'S GOAL</p><h3 style="margin:0 0 8px;font-size:24px">${Math.min(done, goal)} of ${goal} articles done${done >= goal ? " &ndash; goal reached!" : ""}</h3><div class="bar2" style="--c:#6d5cf0;margin:0"><div class="track"><div class="fill" data-w="${pct}" style="width:0"></div></div></div><div class="opts">${chips}</div></div>` +
+    `<div class="glass" ${rise()}><p class="kick" style="--c:#2dd4bf">UP NEXT</p>` + (plan.length ? plan.map((i) => rowLink(i)).join("") : `<p class="empty">You have read every article. Amazing work!</p>`) + `</div></div>`);
+  growBars();
+}
+
+/* ---------- quiz ---------- */
+let qz = null;
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function startQuiz() {
+  const pools = categoryNames().map((c) => shuffle(QUIZ.filter((x) => x.c === c)));
+  const out = [];
+  for (let k = 0; out.length < 10; k++) {
+    let any = false;
+    pools.forEach((p) => { if (k < p.length && out.length < 10) { out.push(p[k]); any = true; } });
+    if (!any) break;
+  }
+  qz = { list: shuffle(out), i: 0, score: 0, locked: false, opts: null };
+}
+function quizView(fresh) {
+  if (!QUIZ.length) { show(head("Quiz", "Questions could not be loaded.") + `<div class="glass"><p class="note">Open this page from the website address and try again.</p></div>`); return; }
+  if (fresh || !qz) startQuiz();
+  const sub = `10 random questions from ${QUIZ.length} in the bank. Pick the correct answer.`;
+  if (qz.i >= qz.list.length) {
+    const pct = Math.round(100 * qz.score / qz.list.length);
+    show(head("Quiz", sub) + `<div class="glass qbox"><p class="kick">RESULT</p><div class="big-score">${qz.score} / ${qz.list.length} (${pct}%)</div><p class="note" style="color:var(--text);margin:8px 0 18px">${pct >= 80 ? "Excellent! You know your IT basics." : pct >= 50 ? "Good job. A little more reading will make it perfect." : "Keep going. Read the articles, then retake the quiz."}</p><button class="btn2 on" type="button" data-act="again">Try again</button></div>`);
+    return;
+  }
+  const q = qz.list[qz.i];
+  if (!qz.opts) qz.opts = shuffle(q.a);
+  show(head("Quiz", sub) + `<div class="glass qbox" id="qbox"><p class="kick">QUESTION ${qz.i + 1} OF ${qz.list.length} &nbsp;|&nbsp; ${esc(q.c.toUpperCase())}</p><h2 class="qq">${esc(q.q)}</h2><div class="qgrid">` +
+    qz.opts.map((o, k) => `<button class="qopt" type="button" data-act="answer" data-k="${k}">${esc(o)}</button>`).join("") + `</div><div class="fb" id="fb"></div><div class="why" id="why"></div></div>`);
+}
+function answerQuiz(btn) {
+  if (!qz || qz.locked) return;
+  qz.locked = true;
+  const q = qz.list[qz.i], picked = qz.opts[+btn.dataset.k], ok = picked === q.a[0];
+  if (ok) qz.score++;
+  view.querySelectorAll(".qopt").forEach((b) => { b.disabled = true; if (qz.opts[+b.dataset.k] === q.a[0]) b.classList.add("ok"); });
+  if (!ok) btn.classList.add("bad");
+  const fb = $("#fb");
+  fb.textContent = ok ? "Correct!" : "Not quite. The answer is: " + q.a[0];
+  fb.style.color = ok ? "#2dd4bf" : "#f472b6";
+  $("#why").textContent = q.why;
+  const mine = qz;
+  setTimeout(() => {
+    if (qz !== mine || !$("#qbox")) return;
+    qz.i++; qz.locked = false; qz.opts = null;
+    quizView(false);
+  }, 2600);
+}
+
 /* ---------- routing ---------- */
-const NAV = [["Overview", "home", "#/"], ["Browse", "browse", "#/browse"], ["Progress", "chart", "#/progress"], ["Saved", "star", "#/saved"], ["History", "clock", "#/history"], ["Profile", "user", "#/profile"], ["About", "info", "#/about"], ["Settings", "gear", "#/settings"]];
+const NAV = [["Overview", "home", "#/"], ["Browse", "browse", "#/browse"], ["Progress", "chart", "#/progress"], ["Saved", "star", "#/saved"], ["Study plan", "plan", "#/plan"], ["Quiz", "quiz", "#/quiz"], ["History", "clock", "#/history"], ["Profile", "user", "#/profile"], ["About", "info", "#/about"], ["Settings", "gear", "#/settings"]];
 function buildNav(active) {
   $("#nav").innerHTML = NAV.map((n) => `<button type="button" data-href="${n[2]}" class="${n[2] === active ? "on" : ""}">${ic(n[1], 22)}<span>${n[0]}</span></button>`).join("") +
     `<hr><button type="button" data-act="logout">${ic("logout", 22)}<span>Log out</span></button>`;
@@ -668,6 +751,8 @@ function route() {
   else if (h === "#/browse") { active = "#/browse"; B.q = ""; B.cat = ""; browseView(-1); }
   else if (h === "#/progress") { active = h; progressView(); }
   else if (h === "#/saved") { active = h; savedView(); }
+  else if (h === "#/plan") { active = h; planView(); }
+  else if (h === "#/quiz") { active = h; quizView(true); }
   else if (h === "#/history") { active = h; historyView(); }
   else if (h === "#/profile") { active = h; profileView(); }
   else if (h === "#/about") { active = h; aboutView(); }
@@ -699,6 +784,9 @@ view.addEventListener("click", (e) => {
   const act = b.dataset.act, d = data();
   if (act === "back") { location.hash = B.q ? "#/search/" + encodeURIComponent(B.q) : B.cat ? "#/browse/" + encodeURIComponent(B.cat) : "#/browse"; }
   else if (act === "star") { const on = toggleSaved(b.dataset.t); b.classList.toggle("on", on); b.querySelector("span").textContent = on ? "Saved" : "Save"; }
+  else if (act === "goal") { d.goal = +b.dataset.v; save(); route(); }
+  else if (act === "answer") { answerQuiz(b); }
+  else if (act === "again") { quizView(true); }
   else if (act === "clearHist") { d.hist = []; save(); route(); }
   else if (act === "size") { d.size = +b.dataset.v; save(); route(); }
   else if (act === "motion") { d.reduce = b.dataset.v === "1"; save(); applyPrefs(); route(); }
@@ -1045,7 +1133,8 @@ $("#auEye").addEventListener("click", () => {
 window.addEventListener("hashchange", route);
 fetch("articles.json")
   .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-  .then((list) => { ARTICLES = list; route(); })
+  .then((list) => { ARTICLES = list; return fetch("quiz.json").then((r) => r.ok ? r.json() : []).then((qs) => { QUIZ = qs; }).catch(() => {}); })
+  .then(() => route())
   .catch((err) => { view.innerHTML = `<p class="empty">Could not load the articles (${esc(err.message)}). Open this page from the website address, not as a file.</p>`; });
 
 if ("serviceWorker" in navigator) {
